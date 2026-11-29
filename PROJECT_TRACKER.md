@@ -233,40 +233,72 @@ platform/
   - `npx tsc -b` &rarr; **0 errors**
   - `npm run build` &rarr; Built in **911ms** (2308 modules transformed)
 
+### Phase 7.1 — School Reports & Impact Insights ✓
+- [x] **Core Analytics & Metrics Engine (`metrics.ts`)**:
+  - `calculateImpactMetrics()` adhering to strict WASH domain and data integrity rules:
+    - Centralized facility recovery evaluation via `calculateFacilityRecoveryStatus`
+    - Functional facility rate excludes uninspected/unknown facilities from denominator
+    - Never counts completed-but-unverified repairs as verified
+    - Verification turnaround time calculated solely for administrator-verified repairs
+    - Multi-dimensional filtering by school, district, facility category, and date range preset (`30_DAYS`, `90_DAYS`, `THIS_YEAR`, `ALL`)
+    - Zero-division and empty dataset guards ensuring zero `NaN` occurrences
+- [x] **Role-Based Data Scoping**:
+  - `org_admin`: Full organization cluster analytics across all registered schools
+  - `school_admin`: Strictly scoped to user's assigned campus (`userSchoolId`), overriding global filters
+  - `inspector` / `maintenance`: Role-tailored operational overview and audit/work order breakdowns
+- [x] **Visual Analytics & Reporting UI (`ReportsPage.tsx`)**:
+  - KPI metric cards: Monitored students, facility functional rate, inspection coverage, open maintenance requests, and average verification turnaround time
+  - Interactive Recharts visualizations:
+    - Donut chart: Facility condition distribution (`Functional`, `Needs Repair`, `Non-Functional`, `Uninspected`)
+    - Stacked/grouped bar chart: Monthly inspection activity & defect findings trend
+    - Maintenance status distribution progress bars
+  - Priority Action List: Schools Requiring Attention ranked by calculated urgency score
+  - Chronic Pattern Warnings: Repeat defect patterns detected across historical audits
+  - Uninspected facilities audit warnings
+- [x] **Sanitized CSV Export (`csvExport.ts`)**:
+  - Client-side RFC 4180 CSV export adhering to active filters and role scoping
+  - Includes executive summary, individual facility condition breakdown, and maintenance work orders
+  - Strictly omits student PII and personal contact numbers
+- [x] **Navigation & Route Integration**:
+  - Replaced `/impact` placeholder route in `Router.tsx` with `<ReportsPage />`
+  - Updated `Sidebar.tsx` navigation item to `Impact & Reports` accessible to `org_admin`, `school_admin`, `inspector`, and `maintenance`
+- [x] **Comprehensive Automated Unit Tests (`tests/phase7_1_reports.test.ts`)**:
+  - 5 targeted test suites covering empty datasets, rate denominators, school_admin scoping, verification turnaround time, and date range filtering
+  - Integrated into `npm test` suite &rarr; **16 passing, 0 failing across 4 test suites**
+- [x] **Production Build & Typecheck**:
+  - `npx tsc -b` &rarr; **0 errors**
+  - `npm run build` &rarr; Clean production build in **1.74s**
+
 ## Current Task
 
-Phase 6.2 — Repair Verification & Facility Recovery is **complete**. Awaiting approval before proceeding to Phase 7 (Impact & SDG 6 Wash Analytics).
+Phase 7.1 — School Reports & Impact Insights is **complete**.
 
 ## Pending Tasks
 
-- [ ] Phase 7: Impact & SDG 6 Wash Analytics (`/impact`)
 - [ ] Phase 8: Account & Campus Preferences (`/settings`)
 - [ ] Phase 9: Supabase Backend Integration (deferred)
 
-## Files Created or Modified (Phase 6.2)
+## Files Created or Modified (Phase 7.1)
 
 | File | Action |
 |------|--------|
-| `src/features/maintenance/facilityRecovery.ts` | **Created** — Centralized, testable facility recovery calculation engine |
-| `src/features/maintenance/repeatFailures.ts` | **Created** — Historical repeat-failure pattern detection algorithm |
-| `tests/phase6_2_verification.test.ts` | **Created** — 11 automated unit tests for verification guards, recovery logic, and patterns |
-| `src/features/maintenance/types.ts` | **Modified** — Added `RejectionEvent`, `RepeatFailurePattern`, and `FacilityRecoveryAssessment` |
-| `src/features/maintenance/MaintenanceContext.tsx` | **Modified** — Implemented `verifyRepair`, `resolveRequest`, and facility synchronization |
-| `src/features/maintenance/MaintenanceDetailModal.tsx` | **Modified** — Added verification approval, rework mandate dialog, and rejection history |
-| `src/features/maintenance/MaintenancePage.tsx` | **Modified** — Added "Repeat Failure Patterns" view and chronic alert counters |
-| `src/features/facilities/FacilityDetailModal.tsx` | **Modified** — Added repeat failure alerts, recovery assessment summary, and work orders list |
-| `src/features/maintenance/index.ts` | **Modified** — Exported recovery and repeat failure modules |
-| `src/features/inspections/mockData.ts` | **Modified** — Added historical baseline audits establishing chronic defect patterns |
-| `package.json` | **Modified** — Added automated `npm test` command |
-| `PROJECT_TRACKER.md` | **Updated** — Phase 6.2 status, implementation, and verification details |
+| `src/features/reports/types.ts` | **Created** — Reporting data models, filter presets, and metrics interfaces |
+| `src/features/reports/metrics.ts` | **Created** — Metric calculation engine with data integrity and role scoping guards |
+| `src/features/reports/csvExport.ts` | **Created** — Sanitized RFC 4180 CSV report export |
+| `src/features/reports/ReportsPage.tsx` | **Created** — Interactive impact reports and analytics dashboard |
+| `src/features/reports/index.ts` | **Created** — Feature module public exports |
+| `tests/phase7_1_reports.test.ts` | **Created** — 5 automated unit tests for report metrics engine |
+| `src/app/Router.tsx` | **Modified** — Wired `/impact` route to `<ReportsPage />` |
+| `src/components/layout/Sidebar.tsx` | **Modified** — Updated `/impact` navigation label and role permissions |
+| `package.json` | **Modified** — Added `recharts` dependency and updated `test` script |
+| `PROJECT_TRACKER.md` | **Updated** — Logged Phase 7.1 completion, verification, and tests |
 
 ## Verification Results
 
-- **Unit Tests**: `npm test` &rarr; **11 tests passed, 0 failed** ✓
+- **Unit Tests**: `npm test` &rarr; **16 tests passed, 0 failed across 4 test suites** ✓
 - **TypeScript**: `tsc -b` &rarr; **0 errors** ✓
-- **Vite production build**: 2308 modules transformed in **911ms**, clean output ✓
-- **Bundle size**: JS 600.91 kB (152.39 kB gzip), CSS 73.25 kB (11.59 kB gzip) ✓
-- **No external backend required**: 100% reactive client-side store with local persistence
+- **Vite production build**: Built in **1.74s**, clean output ✓
+- **Zero backend dependencies**: 100% reactive client-side store with real-time metric recalculation
 
 ## Known Issues
 

@@ -66,10 +66,10 @@ const ALL_NAV_ITEMS: SidebarNavItem[] = [
     badgeColor: 'butter',
   },
   {
-    label: 'Impact',
+    label: 'Impact & Reports',
     href: '/impact',
     icon: <BarChart3 size={20} />,
-    roles: ['org_admin'],
+    roles: ['org_admin', 'school_admin', 'inspector', 'maintenance'],
   },
 ];
 

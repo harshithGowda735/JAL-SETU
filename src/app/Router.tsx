@@ -13,6 +13,7 @@ import { SignInPage, SignUpPage } from '@/features/auth';
 import { SchoolsPage } from '@/features/schools';
 import { FacilitiesPage } from '@/features/facilities';
 import { InspectionsPage } from '@/features/inspections';
+import { ReportsPage } from '@/features/reports';
 
 export function AppRouter() {
   return (
@@ -38,15 +39,7 @@ export function AppRouter() {
                     <Route path="/inspections" element={<InspectionsPage />} />
                     <Route path="/maintenance" element={<MaintenancePage />} />
                     <Route path="/work" element={<MaintenancePage dedicatedStaffWorkspace />} />
-                    <Route
-                      path="/impact"
-                      element={
-                        <PlaceholderPage
-                          title="Impact & Analytics"
-                          description="Analyse WASH facility functional rates, inspection coverage and turnaround time."
-                        />
-                      }
-                    />
+                    <Route path="/impact" element={<ReportsPage />} />
                     <Route
                       path="/settings"
                       element={
