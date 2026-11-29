@@ -1,6 +1,7 @@
 import type { FacilityRecord } from './types';
 import { FACILITY_CATEGORIES } from './types';
 import { useInspections } from '@/features/inspections';
+import { useMaintenance } from '@/features/maintenance';
 import { Button, Card, StatusBadge, Badge } from '@/components/ui';
 import {
   WaterIllustration,
@@ -18,6 +19,9 @@ import {
   Clock,
   Building,
   Info,
+  AlertTriangle,
+  History,
+  CheckCircle2,
 } from 'lucide-react';
 
 interface FacilityDetailModalProps {
@@ -32,10 +36,15 @@ export function FacilityDetailModal({
   onClose,
 }: FacilityDetailModalProps) {
   const { getInspectionsByFacility } = useInspections();
+  const { requests, getRepeatFailuresByFacility, recalculateFacilityStatus } = useMaintenance();
+
   if (!facility) return null;
 
   const facilityInspections = getInspectionsByFacility(facility.id);
   const category = FACILITY_CATEGORIES.find((c) => c.type === facility.type);
+  const facilityRequests = requests.filter((r) => r.facilityId === facility.id);
+  const repeatPatterns = getRepeatFailuresByFacility(facility.id);
+  const recoveryAssessment = recalculateFacilityStatus(facility.id);
 
   const getIllustration = () => {
     switch (facility.type) {
@@ -116,11 +125,52 @@ export function FacilityDetailModal({
               <div>
                 <p className="font-semibold">Maintenance Attention Required</p>
                 <p className="text-[11px] mt-0.5 leading-relaxed">
-                  A recent inspection or staff observation flagged an issue at this station. A maintenance work ticket is linked to this asset.
+                  Deficiencies flagged during field audits. Facility recovery requires verified repair sign-off across all active findings.
+                </p>
+              </div>
+            </div>
+          ) : facility.status === 'non_functional' ? (
+            <div className="p-3.5 bg-red-50 border border-red-200 rounded-xl text-xs text-red-800 flex items-start gap-2.5">
+              <AlertTriangle size={16} className="shrink-0 mt-0.5" />
+              <div>
+                <p className="font-semibold">Critical Operational Outage</p>
+                <p className="text-[11px] mt-0.5 leading-relaxed">
+                  Essential functionality failure (e.g., water disruption or non-functional fixture). Blocked from functional recovery until critical defects are repaired and verified.
                 </p>
               </div>
             </div>
           ) : null}
+
+          {/* Repeat Failure Pattern Alert Banner if detected */}
+          {repeatPatterns.length > 0 && (
+            <div className="p-3.5 bg-amber-50/80 border border-amber-300 rounded-xl text-xs text-amber-950 space-y-1">
+              <div className="flex items-center gap-1.5 font-bold uppercase tracking-wider text-[11px] text-amber-900">
+                <History size={13} />
+                <span>Repeat Defect Pattern Flagged ({repeatPatterns.length})</span>
+              </div>
+              <p className="text-[11px] text-charcoal/80">
+                {repeatPatterns[0].questionText} has failed <strong>{repeatPatterns[0].occurrenceCount} times</strong> across historical audits ({repeatPatterns[0].datesReported.join(', ')}). Root-cause inspection recommended.
+              </p>
+            </div>
+          )}
+
+          {/* Centralized Facility Recovery Assessment */}
+          {recoveryAssessment && (
+            <div className="p-3.5 bg-mint/15 border border-forest/20 rounded-xl text-xs space-y-1">
+              <div className="flex items-center justify-between">
+                <span className="font-bold text-forest uppercase tracking-wider text-[10px] flex items-center gap-1">
+                  <CheckCircle2 size={12} />
+                  <span>Centralized Recovery Calculation</span>
+                </span>
+                <span className="font-semibold capitalize text-charcoal">
+                  Status: {recoveryAssessment.calculatedStatus.replace('_', ' ')}
+                </span>
+              </div>
+              <p className="text-[11px] text-charcoal/70">
+                {recoveryAssessment.reason}
+              </p>
+            </div>
+          )}
 
           {/* Core Information Cards */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
@@ -203,29 +253,49 @@ export function FacilityDetailModal({
             )}
           </div>
 
-          {/* Maintenance History Placeholder */}
+          {/* Linked Maintenance Work Orders */}
           <div className="space-y-2">
             <div className="flex items-center justify-between">
               <h3 className="text-xs font-serif font-bold text-charcoal uppercase tracking-wider flex items-center gap-1.5">
                 <Wrench size={14} className="text-forest" />
-                <span>Maintenance & Work Orders</span>
+                <span>Maintenance Work Orders ({facilityRequests.length})</span>
               </h3>
-              <span className="text-[10px] bg-charcoal/6 text-charcoal/50 px-2 py-0.5 rounded font-mono">
-                Phase 6 Preview
+              <span className="text-[10px] bg-charcoal/6 text-charcoal/60 px-2 py-0.5 rounded font-mono">
+                Dispatched Records
               </span>
             </div>
 
-            <Card className="p-4 bg-white border-charcoal/8 text-center space-y-1">
-              <p className="text-xs text-charcoal/60">
-                {facility.status === 'needs_repair' || facility.status === 'under_maintenance' ? (
-                  <>
-                    <strong className="text-amber-700">Active Work Order Logged</strong> &bull; Assigned to district quick-response plumbing team. Ticket dispatch and repair resolution workflows will be implemented in Phase 6.
-                  </>
-                ) : (
-                  <>No open repair tickets or maintenance dispatches for this facility.</>
-                )}
-              </p>
-            </Card>
+            {facilityRequests.length > 0 ? (
+              <div className="space-y-2">
+                {facilityRequests.map((req) => (
+                  <div
+                    key={req.id}
+                    className="p-3 rounded-xl border border-charcoal/8 bg-ivory/40 text-xs flex items-center justify-between gap-3"
+                  >
+                    <div className="space-y-0.5 min-w-0">
+                      <div className="flex items-center gap-2">
+                        <span className="font-mono font-semibold text-[11px] text-charcoal">
+                          #{req.id}
+                        </span>
+                        <span className="px-1.5 py-0.2 rounded text-[9px] font-bold uppercase bg-charcoal/10 text-charcoal">
+                          {req.status.replace('_', ' ')}
+                        </span>
+                        <span className="font-semibold text-charcoal truncate">{req.title}</span>
+                      </div>
+                      <p className="text-[11px] text-charcoal/60 truncate">
+                        Tech: {req.assignedStaffName || 'Unassigned'} &bull; Due: {req.dueDate || 'Standard'}
+                      </p>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <Card className="p-4 bg-white border-charcoal/8 text-center space-y-1">
+                <p className="text-xs text-charcoal/60">
+                  No active or past repair work orders for this facility.
+                </p>
+              </Card>
+            )}
           </div>
 
           {/* Water Safety Standard Note */}

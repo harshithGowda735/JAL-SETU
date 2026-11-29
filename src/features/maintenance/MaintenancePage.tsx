@@ -27,7 +27,9 @@ import {
   ArrowRight,
   Filter,
   Check,
-  CheckSquare,
+  AlertTriangle,
+  History,
+  TrendingDown,
 } from 'lucide-react';
 
 interface MaintenancePageProps {
@@ -38,11 +40,11 @@ interface MaintenancePageProps {
 export function MaintenancePage({ dedicatedStaffWorkspace = false }: MaintenancePageProps) {
   const { user, role } = useAuth();
   const { schools } = useSchools();
-  const { requests, staffMembers } = useMaintenance();
+  const { requests, staffMembers, repeatFailurePatterns } = useMaintenance();
 
-  // Active sub-tab (for admins / inspectors): 'all' vs 'my_work'
+  // Active sub-tab: 'all' vs 'my_work' vs 'repeat_patterns'
   const isTechnician = role === 'maintenance';
-  const [activeTab, setActiveTab] = useState<'all' | 'my_work'>(
+  const [activeTab, setActiveTab] = useState<'all' | 'my_work' | 'repeat_patterns'>(
     dedicatedStaffWorkspace || isTechnician ? 'my_work' : 'all'
   );
 
@@ -324,19 +326,17 @@ export function MaintenancePage({ dedicatedStaffWorkspace = false }: Maintenance
 
         <Card className="p-3.5 bg-white/80 border-charcoal/8">
           <div className="flex items-center gap-1.5 text-xs text-forest font-bold uppercase tracking-wider">
-            <CheckSquare size={12} className="text-forest" />
-            <span>{isTechnician ? 'My Open Tasks' : 'Total Work Orders'}</span>
+            <History size={12} className="text-forest" />
+            <span>Repeat Pattern Alerts</span>
           </div>
           <p className="text-2xl font-serif font-bold text-charcoal mt-1">
-            {isTechnician ? myAssignedCount : requests.length}
+            {repeatFailurePatterns.length}
           </p>
-          <p className="text-[11px] text-charcoal/50">
-            {isTechnician ? 'Assigned to your profile' : 'System-wide requests'}
-          </p>
+          <p className="text-[11px] text-charcoal/50">Chronic failure clusters</p>
         </Card>
       </div>
 
-      {/* ─── Tab Switcher (Visible when user has multi-task capability) ─── */}
+      {/* ─── Tab Switcher ─── */}
       {!dedicatedStaffWorkspace && (
         <div className="flex items-center gap-2 border-b border-charcoal/10 pb-1">
           <button
@@ -372,265 +372,417 @@ export function MaintenancePage({ dedicatedStaffWorkspace = false }: Maintenance
               </span>
             )}
           </button>
+
+          <button
+            type="button"
+            onClick={() => setActiveTab('repeat_patterns')}
+            className={`flex items-center gap-2 px-4 py-2.5 rounded-t-xl font-serif text-sm font-bold transition-colors cursor-pointer border-b-2 ${
+              activeTab === 'repeat_patterns'
+                ? 'border-forest text-forest bg-white/60'
+                : 'border-transparent text-charcoal/60 hover:text-charcoal hover:bg-charcoal/5'
+            }`}
+          >
+            <TrendingDown size={16} />
+            <span>Repeat Failure Patterns</span>
+            {repeatFailurePatterns.length > 0 && (
+              <span className="ml-1 px-2 py-0.5 rounded-full text-xs bg-amber-100 text-amber-900 font-sans font-semibold">
+                {repeatFailurePatterns.length}
+              </span>
+            )}
+          </button>
         </div>
       )}
 
-      {/* ─── Search & Filters Bar ─── */}
-      <Card className="p-4 sm:p-5 bg-white/90 space-y-3">
-        <div className="grid grid-cols-1 sm:grid-cols-12 gap-3">
-          
-          <div className="sm:col-span-5">
-            <Input
-              placeholder="Search by ID, title, facility, code, school or technician..."
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              leftIcon={<Search size={16} />}
-            />
+      {/* ══════════ TAB 3: REPEAT FAILURES & PATTERN ALERTS ══════════ */}
+      {activeTab === 'repeat_patterns' && (
+        <div className="space-y-4">
+          <div className="p-4 rounded-xl bg-amber-50/70 border border-amber-200 text-xs text-charcoal/80 flex items-start gap-2.5">
+            <AlertTriangle size={16} className="text-amber-800 shrink-0 mt-0.5" />
+            <div>
+              <p className="font-semibold text-amber-950">Historical Repeat Failure Detection</p>
+              <p className="text-[11px] text-charcoal/70 leading-relaxed mt-0.5">
+                The patterns below identify specific facility assets that have experienced the same checklist deficiency across multiple historical audits. Pattern detection is derived strictly from verified inspection logs to guide preventative maintenance decisions.
+              </p>
+            </div>
           </div>
 
-          <div className="sm:col-span-2">
-            <select
-              value={selectedPriorityFilter}
-              onChange={(e) => setSelectedPriorityFilter(e.target.value)}
-              className="w-full h-11 px-3 bg-white border border-charcoal/15 rounded-[var(--radius-input)] text-charcoal text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-forest/30"
-              aria-label="Filter by priority"
-            >
-              <option value="ALL">All Priorities</option>
-              <option value="critical">Critical</option>
-              <option value="high">High</option>
-              <option value="medium">Medium</option>
-              <option value="low">Low</option>
-            </select>
-          </div>
-
-          <div className="sm:col-span-2">
-            <select
-              value={selectedStatusFilter}
-              onChange={(e) => setSelectedStatusFilter(e.target.value)}
-              className="w-full h-11 px-3 bg-white border border-charcoal/15 rounded-[var(--radius-input)] text-charcoal text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-forest/30"
-              aria-label="Filter by status"
-            >
-              <option value="ALL">All Statuses</option>
-              {Object.entries(STATUS_LABELS).map(([k, v]) => (
-                <option key={k} value={k}>
-                  {v}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div className="sm:col-span-3">
-            <select
-              value={selectedSchoolFilter}
-              onChange={(e) => setSelectedSchoolFilter(e.target.value)}
-              className="w-full h-11 px-3 bg-white border border-charcoal/15 rounded-[var(--radius-input)] text-charcoal text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-forest/30"
-              aria-label="Filter by school"
-            >
-              <option value="ALL">All Schools ({schools.length})</option>
-              {schools.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.name}
-                </option>
-              ))}
-            </select>
-          </div>
-
-        </div>
-
-        {/* Second filter row */}
-        <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-charcoal/8 text-xs">
-          <div className="flex items-center gap-2">
-            <Filter size={13} className="text-forest" />
-            <span className="text-charcoal/50 font-medium">Technician:</span>
-            <select
-              value={selectedStaffFilter}
-              onChange={(e) => setSelectedStaffFilter(e.target.value)}
-              className="h-8 px-2 bg-white border border-charcoal/15 rounded-lg text-charcoal text-xs focus:outline-none focus:ring-1 focus:ring-forest"
-            >
-              <option value="ALL">All Technicians</option>
-              {staffMembers.map((sm) => (
-                <option key={sm.id} value={sm.id}>
-                  {sm.name}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          {hasActiveFilters && (
-            <button
-              type="button"
-              onClick={resetFilters}
-              className="inline-flex items-center gap-1 text-forest hover:underline font-medium cursor-pointer"
-            >
-              <RotateCcw size={12} />
-              <span>Reset filters</span>
-            </button>
-          )}
-        </div>
-      </Card>
-
-      {/* ─── Request Cards List ─── */}
-      {filteredRequests.length > 0 ? (
-        <div className="space-y-3">
-          <div className="flex items-center justify-between">
-            <h2 className="text-sm font-serif font-bold text-charcoal uppercase tracking-wider">
-              {activeTab === 'my_work' ? 'My Assigned Work' : 'Dispatched Requests'} ({filteredRequests.length})
-            </h2>
-            <span className="text-xs text-charcoal/45">
-              Ranked by priority & dispatch date
-            </span>
-          </div>
-
-          <div className="space-y-3">
-            {filteredRequests.map((req) => {
-              const isOverdue =
-                req.dueDate && new Date(req.dueDate) < new Date() && req.status !== 'resolved';
-
-              return (
+          {repeatFailurePatterns.length > 0 ? (
+            <div className="space-y-3">
+              {repeatFailurePatterns.map((pat) => (
                 <Card
-                  key={req.id}
+                  key={pat.id}
                   hover
-                  className="p-4 sm:p-5 border-charcoal/8 bg-white/95 transition-all space-y-3 cursor-pointer"
-                  onClick={() => setSelectedRequestForDetail(req)}
+                  className="p-4 sm:p-5 border-charcoal/8 bg-white/95 transition-all space-y-3"
                 >
                   <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
                     <div className="flex items-start gap-3 min-w-0">
-                      <div className="w-10 h-10 rounded-xl bg-forest/10 flex items-center justify-center text-forest shrink-0 mt-0.5">
-                        {getIllustration(req.facilityType)}
+                      <div className="w-10 h-10 rounded-xl bg-peach/40 flex items-center justify-center text-forest shrink-0 mt-0.5">
+                        {getIllustration(pat.facilityType)}
                       </div>
                       <div className="space-y-1 min-w-0">
                         <div className="flex flex-wrap items-center gap-2">
-                          {getPriorityBadge(req.priority)}
-                          {getStatusBadge(req.status)}
+                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold uppercase tracking-wider bg-amber-100 text-amber-900 border border-amber-300">
+                            <History size={11} />
+                            {pat.occurrenceCount}x Repeat Defect
+                          </span>
+                          {getPriorityBadge(pat.severity as MaintenancePriority)}
                           <span className="text-[11px] font-mono font-semibold px-2 py-0.5 rounded bg-charcoal/7 text-charcoal">
-                            #{req.id}
+                            {pat.facilityCode}
                           </span>
-                          <span className="text-[11px] font-mono text-charcoal/60">
-                            {req.facilityCode}
-                          </span>
-                          <Badge size="sm" color="forest" className="capitalize text-[10px]">
-                            {req.facilityType.replace('_', ' ')}
-                          </Badge>
                         </div>
 
                         <h3 className="text-base font-serif font-bold text-charcoal">
-                          {req.title}
+                          {pat.questionText}
                         </h3>
 
                         <p className="text-xs text-charcoal/60 flex items-center gap-2">
-                          <span className="font-semibold text-charcoal/80">{req.facilityName}</span>
+                          <span className="font-semibold text-charcoal/80">{pat.facilityName}</span>
                           <span>&bull;</span>
-                          <span className="flex items-center gap-1 font-medium text-charcoal/70">
+                          <span className="flex items-center gap-1">
                             <Building size={11} className="text-forest" />
-                            {req.schoolName}
+                            {pat.schoolName}
                           </span>
                         </p>
                       </div>
                     </div>
 
                     <div className="flex sm:flex-col items-center sm:items-end justify-between sm:justify-center gap-1.5 shrink-0 border-t sm:border-t-0 pt-2 sm:pt-0 border-charcoal/6">
-                      <div className="flex items-center gap-1 text-xs">
-                        <Calendar size={13} className="text-forest" />
-                        <span className="text-charcoal/60">Target:</span>
-                        <span className={`font-semibold ${isOverdue ? 'text-red-700' : 'text-charcoal'}`}>
-                          {req.dueDate || 'Standard'}
-                        </span>
-                        {isOverdue && (
-                          <span className="px-1.5 py-0.2 rounded text-[9px] font-bold uppercase bg-red-100 text-red-800">
-                            Overdue
-                          </span>
-                        )}
+                      <div className="text-xs text-charcoal/60 flex items-center gap-1">
+                        <Calendar size={12} className="text-forest" />
+                        <span>Audit Dates:</span>
+                        <span className="font-semibold text-charcoal">{pat.datesReported.join(', ')}</span>
                       </div>
-
-                      <div className="flex items-center gap-1.5 text-[11px] text-charcoal/60">
-                        <User size={12} className="text-forest" />
-                        <span className="font-medium">
-                          {req.assignedStaffName || 'Unassigned'}
+                      <div className="flex items-center gap-1 text-[11px]">
+                        <span className="text-charcoal/50">Maintenance Status:</span>
+                        <span className={`font-semibold capitalize ${
+                          pat.currentMaintenanceStatus === 'resolved'
+                            ? 'text-forest'
+                            : pat.currentMaintenanceStatus === 'no_active_request'
+                            ? 'text-red-700'
+                            : 'text-amber-800'
+                        }`}>
+                          {pat.currentMaintenanceStatus.replace('_', ' ')}
                         </span>
                       </div>
                     </div>
                   </div>
 
-                  {/* Description Excerpt & Action Footer */}
-                  <div className="pt-2 border-t border-charcoal/6 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
-                    <p className="text-charcoal/70 italic line-clamp-1">
-                      "{req.description}"
-                    </p>
-
-                    <div className="flex items-center gap-2 shrink-0">
-                      {req.workUpdates.length > 0 && (
-                        <span className="text-[11px] text-charcoal/50 flex items-center gap-1">
-                          <Clock size={11} />
-                          <span>{req.workUpdates.length} update(s)</span>
-                        </span>
-                      )}
-
+                  <div className="pt-2 border-t border-charcoal/6 flex items-center justify-between text-xs">
+                    <span className="text-charcoal/55 italic text-[11px]">
+                      Historical chronic pattern detected &bull; Recommended: Review root-cause component wear
+                    </span>
+                    {pat.activeRequestId ? (
                       <Button
                         size="sm"
                         variant="outline"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          setSelectedRequestForDetail(req);
+                        onClick={() => {
+                          const req = requests.find((r) => r.id === pat.activeRequestId);
+                          if (req) setSelectedRequestForDetail(req);
                         }}
                         className="text-xs gap-1"
                       >
-                        <span>Manage Work Order</span>
+                        <span>Open Active Work Order</span>
                         <ArrowRight size={12} />
                       </Button>
-                    </div>
+                    ) : role !== 'maintenance' ? (
+                      <Button
+                        size="sm"
+                        variant="primary"
+                        onClick={() => setIsCreateModalOpen(true)}
+                        className="text-xs gap-1"
+                      >
+                        <Plus size={12} />
+                        <span>Dispatch Preventive Work Order</span>
+                      </Button>
+                    ) : null}
                   </div>
                 </Card>
-              );
-            })}
-          </div>
-        </div>
-      ) : hasActiveFilters ? (
-        <Card className="py-14 px-6 text-center space-y-4 max-w-lg mx-auto bg-white/70">
-          <div className="w-12 h-12 rounded-full bg-ivory border border-charcoal/10 flex items-center justify-center mx-auto text-charcoal/40">
-            <Search size={22} />
-          </div>
-          <div className="space-y-1">
-            <h3 className="font-serif font-bold text-lg text-charcoal">
-              No matching work orders found
-            </h3>
-            <p className="text-xs text-charcoal/55 leading-relaxed">
-              No maintenance requests match your current filters. Try resetting search criteria.
-            </p>
-          </div>
-          <Button
-            size="sm"
-            variant="outline"
-            leftIcon={<RotateCcw size={14} />}
-            onClick={resetFilters}
-          >
-            Reset Filters
-          </Button>
-        </Card>
-      ) : (
-        <Card className="py-16 px-6 text-center space-y-5 max-w-md mx-auto bg-white/70">
-          <div className="w-16 h-16 rounded-2xl bg-mint/50 flex items-center justify-center mx-auto text-forest">
-            <Check size={42} />
-          </div>
-          <div className="space-y-1.5">
-            <h3 className="font-serif font-bold text-xl text-charcoal">
-              {activeTab === 'my_work' ? 'No pending tasks assigned' : 'No maintenance requests open'}
-            </h3>
-            <p className="text-xs text-charcoal/60 leading-relaxed">
-              {activeTab === 'my_work'
-                ? 'You currently have zero pending work orders. New work will appear here once dispatched by campus administrators.'
-                : 'All WASH facilities are operating nominally with zero pending repair tickets.'}
-            </p>
-          </div>
-          {role !== 'maintenance' && (
-            <Button
-              size="md"
-              leftIcon={<Plus size={16} />}
-              onClick={() => setIsCreateModalOpen(true)}
-            >
-              Create First Work Request
-            </Button>
+              ))}
+            </div>
+          ) : (
+            <Card className="py-16 px-6 text-center space-y-4 max-w-md mx-auto bg-white/70">
+              <div className="w-16 h-16 rounded-2xl bg-mint/50 flex items-center justify-center mx-auto text-forest">
+                <CheckCircle2 size={42} />
+              </div>
+              <div className="space-y-1.5">
+                <h3 className="font-serif font-bold text-xl text-charcoal">
+                  Zero Repeat Failures Detected
+                </h3>
+                <p className="text-xs text-charcoal/60 leading-relaxed">
+                  No facilities across the monitored campuses exhibit repeated chronic failures on identical checklist items.
+                </p>
+              </div>
+            </Card>
           )}
-        </Card>
+        </div>
+      )}
+
+      {/* ══════════ TABS 1 & 2: WORK ORDER LISTS ══════════ */}
+      {activeTab !== 'repeat_patterns' && (
+        <div className="space-y-6">
+          {/* ─── Search & Filters Bar ─── */}
+          <Card className="p-4 sm:p-5 bg-white/90 space-y-3">
+            <div className="grid grid-cols-1 sm:grid-cols-12 gap-3">
+              
+              <div className="sm:col-span-5">
+                <Input
+                  placeholder="Search by ID, title, facility, code, school or technician..."
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  leftIcon={<Search size={16} />}
+                />
+              </div>
+
+              <div className="sm:col-span-2">
+                <select
+                  value={selectedPriorityFilter}
+                  onChange={(e) => setSelectedPriorityFilter(e.target.value)}
+                  className="w-full h-11 px-3 bg-white border border-charcoal/15 rounded-[var(--radius-input)] text-charcoal text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-forest/30"
+                  aria-label="Filter by priority"
+                >
+                  <option value="ALL">All Priorities</option>
+                  <option value="critical">Critical</option>
+                  <option value="high">High</option>
+                  <option value="medium">Medium</option>
+                  <option value="low">Low</option>
+                </select>
+              </div>
+
+              <div className="sm:col-span-2">
+                <select
+                  value={selectedStatusFilter}
+                  onChange={(e) => setSelectedStatusFilter(e.target.value)}
+                  className="w-full h-11 px-3 bg-white border border-charcoal/15 rounded-[var(--radius-input)] text-charcoal text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-forest/30"
+                  aria-label="Filter by status"
+                >
+                  <option value="ALL">All Statuses</option>
+                  {Object.entries(STATUS_LABELS).map(([k, v]) => (
+                    <option key={k} value={k}>
+                      {v}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="sm:col-span-3">
+                <select
+                  value={selectedSchoolFilter}
+                  onChange={(e) => setSelectedSchoolFilter(e.target.value)}
+                  className="w-full h-11 px-3 bg-white border border-charcoal/15 rounded-[var(--radius-input)] text-charcoal text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-forest/30"
+                  aria-label="Filter by school"
+                >
+                  <option value="ALL">All Schools ({schools.length})</option>
+                  {schools.map((s) => (
+                    <option key={s.id} value={s.id}>
+                      {s.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+            </div>
+
+            {/* Second filter row */}
+            <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-charcoal/8 text-xs">
+              <div className="flex items-center gap-2">
+                <Filter size={13} className="text-forest" />
+                <span className="text-charcoal/50 font-medium">Technician:</span>
+                <select
+                  value={selectedStaffFilter}
+                  onChange={(e) => setSelectedStaffFilter(e.target.value)}
+                  className="h-8 px-2 bg-white border border-charcoal/15 rounded-lg text-charcoal text-xs focus:outline-none focus:ring-1 focus:ring-forest"
+                >
+                  <option value="ALL">All Technicians</option>
+                  {staffMembers.map((sm) => (
+                    <option key={sm.id} value={sm.id}>
+                      {sm.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              {hasActiveFilters && (
+                <button
+                  type="button"
+                  onClick={resetFilters}
+                  className="inline-flex items-center gap-1 text-forest hover:underline font-medium cursor-pointer"
+                >
+                  <RotateCcw size={12} />
+                  <span>Reset filters</span>
+                </button>
+              )}
+            </div>
+          </Card>
+
+          {/* ─── Request Cards List ─── */}
+          {filteredRequests.length > 0 ? (
+            <div className="space-y-3">
+              <div className="flex items-center justify-between">
+                <h2 className="text-sm font-serif font-bold text-charcoal uppercase tracking-wider">
+                  {activeTab === 'my_work' ? 'My Assigned Work' : 'Dispatched Requests'} ({filteredRequests.length})
+                </h2>
+                <span className="text-xs text-charcoal/45">
+                  Ranked by priority & dispatch date
+                </span>
+              </div>
+
+              <div className="space-y-3">
+                {filteredRequests.map((req) => {
+                  const isOverdue =
+                    req.dueDate && new Date(req.dueDate) < new Date() && req.status !== 'resolved';
+
+                  return (
+                    <Card
+                      key={req.id}
+                      hover
+                      className="p-4 sm:p-5 border-charcoal/8 bg-white/95 transition-all space-y-3 cursor-pointer"
+                      onClick={() => setSelectedRequestForDetail(req)}
+                    >
+                      <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
+                        <div className="flex items-start gap-3 min-w-0">
+                          <div className="w-10 h-10 rounded-xl bg-forest/10 flex items-center justify-center text-forest shrink-0 mt-0.5">
+                            {getIllustration(req.facilityType)}
+                          </div>
+                          <div className="space-y-1 min-w-0">
+                            <div className="flex flex-wrap items-center gap-2">
+                              {getPriorityBadge(req.priority)}
+                              {getStatusBadge(req.status)}
+                              <span className="text-[11px] font-mono font-semibold px-2 py-0.5 rounded bg-charcoal/7 text-charcoal">
+                                #{req.id}
+                              </span>
+                              <span className="text-[11px] font-mono text-charcoal/60">
+                                {req.facilityCode}
+                              </span>
+                              <Badge size="sm" color="forest" className="capitalize text-[10px]">
+                                {req.facilityType.replace('_', ' ')}
+                              </Badge>
+                              {(req.reworkCount ?? 0) > 0 && (
+                                <span className="px-1.5 py-0.5 rounded text-[9px] font-bold uppercase bg-amber-100 text-amber-900 border border-amber-300">
+                                  Rework #{req.reworkCount}
+                                </span>
+                              )}
+                            </div>
+
+                            <h3 className="text-base font-serif font-bold text-charcoal">
+                              {req.title}
+                            </h3>
+
+                            <p className="text-xs text-charcoal/60 flex items-center gap-2">
+                              <span className="font-semibold text-charcoal/80">{req.facilityName}</span>
+                              <span>&bull;</span>
+                              <span className="flex items-center gap-1 font-medium text-charcoal/70">
+                                <Building size={11} className="text-forest" />
+                                {req.schoolName}
+                              </span>
+                            </p>
+                          </div>
+                        </div>
+
+                        <div className="flex sm:flex-col items-center sm:items-end justify-between sm:justify-center gap-1.5 shrink-0 border-t sm:border-t-0 pt-2 sm:pt-0 border-charcoal/6">
+                          <div className="flex items-center gap-1 text-xs">
+                            <Calendar size={13} className="text-forest" />
+                            <span className="text-charcoal/60">Target:</span>
+                            <span className={`font-semibold ${isOverdue ? 'text-red-700' : 'text-charcoal'}`}>
+                              {req.dueDate || 'Standard'}
+                            </span>
+                            {isOverdue && (
+                              <span className="px-1.5 py-0.2 rounded text-[9px] font-bold uppercase bg-red-100 text-red-800">
+                                Overdue
+                              </span>
+                            )}
+                          </div>
+
+                          <div className="flex items-center gap-1.5 text-[11px] text-charcoal/60">
+                            <User size={12} className="text-forest" />
+                            <span className="font-medium">
+                              {req.assignedStaffName || 'Unassigned'}
+                            </span>
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* Description Excerpt & Action Footer */}
+                      <div className="pt-2 border-t border-charcoal/6 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
+                        <p className="text-charcoal/70 italic line-clamp-1">
+                          "{req.description}"
+                        </p>
+
+                        <div className="flex items-center gap-2 shrink-0">
+                          {req.workUpdates.length > 0 && (
+                            <span className="text-[11px] text-charcoal/50 flex items-center gap-1">
+                              <Clock size={11} />
+                              <span>{req.workUpdates.length} update(s)</span>
+                            </span>
+                          )}
+
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setSelectedRequestForDetail(req);
+                            }}
+                            className="text-xs gap-1"
+                          >
+                            <span>Manage Work Order</span>
+                            <ArrowRight size={12} />
+                          </Button>
+                        </div>
+                      </div>
+                    </Card>
+                  );
+                })}
+              </div>
+            </div>
+          ) : hasActiveFilters ? (
+            <Card className="py-14 px-6 text-center space-y-4 max-w-lg mx-auto bg-white/70">
+              <div className="w-12 h-12 rounded-full bg-ivory border border-charcoal/10 flex items-center justify-center mx-auto text-charcoal/40">
+                <Search size={22} />
+              </div>
+              <div className="space-y-1">
+                <h3 className="font-serif font-bold text-lg text-charcoal">
+                  No matching work orders found
+                </h3>
+                <p className="text-xs text-charcoal/55 leading-relaxed">
+                  No maintenance requests match your current filters. Try resetting search criteria.
+                </p>
+              </div>
+              <Button
+                size="sm"
+                variant="outline"
+                leftIcon={<RotateCcw size={14} />}
+                onClick={resetFilters}
+              >
+                Reset Filters
+              </Button>
+            </Card>
+          ) : (
+            <Card className="py-16 px-6 text-center space-y-5 max-w-md mx-auto bg-white/70">
+              <div className="w-16 h-16 rounded-2xl bg-mint/50 flex items-center justify-center mx-auto text-forest">
+                <Check size={42} />
+              </div>
+              <div className="space-y-1.5">
+                <h3 className="font-serif font-bold text-xl text-charcoal">
+                  {activeTab === 'my_work' ? 'No pending tasks assigned' : 'No maintenance requests open'}
+                </h3>
+                <p className="text-xs text-charcoal/60 leading-relaxed">
+                  {activeTab === 'my_work'
+                    ? 'You currently have zero pending work orders. New work will appear here once dispatched by campus administrators.'
+                    : 'All WASH facilities are operating nominally with zero pending repair tickets.'}
+                </p>
+              </div>
+              {role !== 'maintenance' && (
+                <Button
+                  size="md"
+                  leftIcon={<Plus size={16} />}
+                  onClick={() => setIsCreateModalOpen(true)}
+                >
+                  Create First Work Request
+                </Button>
+              )}
+            </Card>
+          )}
+        </div>
       )}
 
       {/* ─── Modals ─── */}

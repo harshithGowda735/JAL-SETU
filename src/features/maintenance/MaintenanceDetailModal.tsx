@@ -20,6 +20,8 @@ import {
   Check,
   AlertCircle,
   RotateCcw,
+  AlertTriangle,
+  History,
 } from 'lucide-react';
 import {
   WaterIllustration,
@@ -41,17 +43,25 @@ export function MaintenanceDetailModal({
   onViewInspection,
   onViewFinding,
 }: MaintenanceDetailModalProps) {
-  const { transitionRequestStatus, addWorkUpdate, assignRequest, staffMembers } = useMaintenance();
+  const {
+    transitionRequestStatus,
+    verifyRepair,
+    resolveRequest,
+    addWorkUpdate,
+    assignRequest,
+    staffMembers,
+  } = useMaintenance();
   const { user } = useAuth();
 
   // Action form state
   const [activeAction, setActiveAction] = useState<
-    'none' | 'add_note' | 'complete' | 'verify' | 'reassign' | 'rework'
+    'none' | 'add_note' | 'complete' | 'verify' | 'reassign' | 'rework' | 'resolve'
   >('none');
   const [actionNotes, setActionNotes] = useState('');
   const [selectedStaffId, setSelectedStaffId] = useState('');
   const [attachedPhotos, setAttachedPhotos] = useState<PhotoAttachment[]>([]);
   const [actionError, setActionError] = useState<string | null>(null);
+  const [resolutionNotice, setResolutionNotice] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   if (!request || !user) return null;
@@ -192,20 +202,11 @@ export function MaintenanceDetailModal({
     if (!res.success) setActionError(res.error || 'Failed to start work.');
   };
 
-  const handleResolve = () => {
-    setActionError(null);
-    const res = transitionRequestStatus(
-      request.id,
-      'resolved',
-      'Administrator signed off on verified repairs and closed the work order.'
-    );
-    if (!res.success) setActionError(res.error || 'Failed to resolve.');
-  };
-
-  // Action submit (Add Note, Complete, Verify, Reassign, Rework)
+  // Action submit handlers
   const handleActionSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     setActionError(null);
+    setResolutionNotice(null);
     setIsSubmitting(true);
 
     if (activeAction === 'add_note') {
@@ -239,7 +240,7 @@ export function MaintenanceDetailModal({
         setIsSubmitting(false);
         return;
       }
-      const res = transitionRequestStatus(request.id, 'verified', actionNotes);
+      const res = verifyRepair(request.id, true, actionNotes);
       setIsSubmitting(false);
       if (res.success) {
         setActiveAction('none');
@@ -253,13 +254,27 @@ export function MaintenanceDetailModal({
         setIsSubmitting(false);
         return;
       }
-      const res = transitionRequestStatus(request.id, 'in_progress', `Rework Requested: ${actionNotes.trim()}`);
+      const res = verifyRepair(request.id, false, actionNotes);
       setIsSubmitting(false);
       if (res.success) {
         setActiveAction('none');
         setActionNotes('');
       } else {
         setActionError(res.error || 'Failed to request rework.');
+      }
+    } else if (activeAction === 'resolve') {
+      const res = resolveRequest(request.id, actionNotes);
+      setIsSubmitting(false);
+      if (res.success) {
+        setActiveAction('none');
+        setActionNotes('');
+        if (res.assessment) {
+          setResolutionNotice(
+            `Work order closed. Centralized Recovery Assessment: Facility status calculated as "${res.assessment.calculatedStatus.toUpperCase()}" (${res.assessment.reason})`
+          );
+        }
+      } else {
+        setActionError(res.error || 'Failed to resolve work order.');
       }
     } else if (activeAction === 'reassign') {
       if (!selectedStaffId) {
@@ -279,7 +294,6 @@ export function MaintenanceDetailModal({
     }
   };
 
-  // Status progress index
   const currentStatusIdx = STATUS_ORDER.indexOf(request.status);
 
   return (
@@ -341,6 +355,30 @@ export function MaintenanceDetailModal({
             <div className="p-3.5 bg-red-50 border border-red-200 rounded-xl flex items-start gap-2.5 text-xs text-red-800">
               <AlertCircle size={16} className="shrink-0 mt-0.5" />
               <span>{actionError}</span>
+            </div>
+          )}
+
+          {/* Resolution & Recovery Notice */}
+          {resolutionNotice && (
+            <div className="p-3.5 bg-mint/40 border border-forest/30 rounded-xl flex items-start gap-2.5 text-xs text-forest">
+              <CheckCircle2 size={16} className="shrink-0 mt-0.5" />
+              <span className="font-medium">{resolutionNotice}</span>
+            </div>
+          )}
+
+          {/* Active Rework Alert Banner (if rework was ordered) */}
+          {(request.reworkCount ?? 0) > 0 && request.status !== 'resolved' && (
+            <div className="p-4 bg-amber-50 border border-amber-300 rounded-xl space-y-1.5 text-xs">
+              <div className="flex items-center gap-2 text-amber-900 font-bold uppercase tracking-wider">
+                <AlertTriangle size={15} />
+                <span>Rework Required (Round #{request.reworkCount})</span>
+              </div>
+              <p className="text-charcoal/80">
+                <strong>Administrator Rejection Reason:</strong> "{request.lastRejectionReason}"
+              </p>
+              <p className="text-[11px] text-charcoal/60">
+                Technician must rectify stated deficiencies and re-submit completion evidence for verification.
+              </p>
             </div>
           )}
 
@@ -555,6 +593,27 @@ export function MaintenanceDetailModal({
             </div>
           )}
 
+          {/* Rejection / Rework History (if any) */}
+          {request.rejectionHistory && request.rejectionHistory.length > 0 && (
+            <div className="p-4 rounded-xl border border-amber-200 bg-amber-50/40 space-y-2 text-xs">
+              <div className="flex items-center gap-2 text-amber-900 font-bold uppercase tracking-wider text-[11px]">
+                <History size={13} />
+                <span>Rework & Rejection Audit Log ({request.rejectionHistory.length})</span>
+              </div>
+              <div className="divide-y divide-amber-200/60">
+                {request.rejectionHistory.map((rej) => (
+                  <div key={rej.id} className="py-2 space-y-0.5">
+                    <div className="flex items-center justify-between text-[11px] text-amber-950 font-semibold">
+                      <span>Rejected by {rej.rejectedBy}</span>
+                      <span className="text-charcoal/50 text-[10px]">{rej.rejectedAt}</span>
+                    </div>
+                    <p className="text-charcoal/80 italic">"{rej.reason}"</p>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
           {/* Work Updates & Historical Log */}
           <div className="space-y-3">
             <div className="flex items-center justify-between">
@@ -601,15 +660,16 @@ export function MaintenanceDetailModal({
             </div>
           </div>
 
-          {/* Action Trigger Forms (Add Note, Complete, Verify, Reassign, Rework) */}
+          {/* Action Trigger Forms (Add Note, Complete, Verify, Reassign, Rework, Resolve) */}
           {activeAction !== 'none' && (
             <Card className="p-4 bg-ivory border-forest/30 space-y-3 animate-in fade-in duration-150">
               <div className="flex items-center justify-between">
                 <h4 className="text-xs font-serif font-bold text-forest uppercase tracking-wider flex items-center gap-1.5">
                   {activeAction === 'add_note' && 'Add Progress Note'}
-                  {activeAction === 'complete' && 'Submit Repair Completion'}
-                  {activeAction === 'verify' && 'Verify Completed Repair'}
-                  {activeAction === 'rework' && 'Request Rework / Reject Completion'}
+                  {activeAction === 'complete' && 'Submit Repair Completion Evidence'}
+                  {activeAction === 'verify' && 'Approve Physical Repair Verification'}
+                  {activeAction === 'rework' && 'Reject Repair & Mandate Rework'}
+                  {activeAction === 'resolve' && 'Confirm Work Order Resolution & Closure'}
                   {activeAction === 'reassign' && 'Reassign Technician'}
                 </h4>
                 <button
@@ -649,6 +709,20 @@ export function MaintenanceDetailModal({
                     onChange={(e) => setActionNotes(e.target.value)}
                   />
                 </div>
+              ) : activeAction === 'resolve' ? (
+                <div className="space-y-3 text-xs">
+                  <div className="p-3 bg-mint/30 border border-forest/20 rounded-xl space-y-1 text-charcoal">
+                    <p className="font-semibold text-forest">Facility Recovery Synchronization</p>
+                    <p className="text-[11px] text-charcoal/75">
+                      Closing this verified work order will update finding <strong>#{request.findingId || request.id}</strong> to <em>Resolved</em> and evaluate the facility's operational status against all remaining active findings.
+                    </p>
+                  </div>
+                  <Input
+                    placeholder="Optional final closure note..."
+                    value={actionNotes}
+                    onChange={(e) => setActionNotes(e.target.value)}
+                  />
+                </div>
               ) : (
                 <div className="space-y-3">
                   <Textarea
@@ -657,9 +731,9 @@ export function MaintenanceDetailModal({
                       activeAction === 'complete'
                         ? 'Describe what parts were replaced, repairs conducted, and operational confirmation...'
                         : activeAction === 'verify'
-                        ? 'Enter physical verification notes and inspection sign-off criteria...'
+                        ? 'Enter physical verification notes and sign-off criteria confirming the repair is sound...'
                         : activeAction === 'rework'
-                        ? 'Explain why the repair is incomplete or what deficiencies remain...'
+                        ? 'Explain why the repair is incomplete or what defects remain to be corrected...'
                         : 'Enter progress observations, parts requisition status, or on-site updates...'
                     }
                     value={actionNotes}
@@ -733,6 +807,8 @@ export function MaintenanceDetailModal({
                     ? 'Confirm Verification'
                     : activeAction === 'rework'
                     ? 'Dispatch for Rework'
+                    : activeAction === 'resolve'
+                    ? 'Confirm & Resolve'
                     : activeAction === 'reassign'
                     ? 'Confirm Reassignment'
                     : 'Save Note'}
@@ -835,7 +911,7 @@ export function MaintenanceDetailModal({
                 size="sm"
                 variant="primary"
                 leftIcon={<CheckCircle2 size={14} />}
-                onClick={handleResolve}
+                onClick={() => setActiveAction('resolve')}
                 className="text-xs"
               >
                 Resolve & Close Work Order

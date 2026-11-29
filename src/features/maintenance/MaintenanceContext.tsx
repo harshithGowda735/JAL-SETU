@@ -1,13 +1,18 @@
-import React, { createContext, useContext, useState, useEffect } from 'react';
+import React, { createContext, useContext, useState, useEffect, useMemo } from 'react';
 import type {
   MaintenanceRequest,
   MaintenanceStaffMember,
   NewMaintenanceRequestInput,
   MaintenanceStatus,
+  RepeatFailurePattern,
+  FacilityRecoveryAssessment,
+  RejectionEvent,
 } from './types';
-import type { PhotoAttachment } from '@/features/inspections/types';
+import type { PhotoAttachment, FollowUpStatus } from '@/features/inspections/types';
 import { AVAILABLE_MAINTENANCE_STAFF, INITIAL_MOCK_MAINTENANCE_REQUESTS } from './mockData';
 import { canTransitionStatus, isActiveMaintenanceStatus } from './statusLifecycle';
+import { calculateFacilityRecoveryStatus } from './facilityRecovery';
+import { detectRepeatFailures } from './repeatFailures';
 import { useAuth } from '@/features/auth';
 import { useSchools } from '@/features/schools';
 import { useFacilities } from '@/features/facilities';
@@ -16,6 +21,7 @@ import { useInspections } from '@/features/inspections';
 interface MaintenanceContextType {
   requests: MaintenanceRequest[];
   staffMembers: MaintenanceStaffMember[];
+  repeatFailurePatterns: RepeatFailurePattern[];
   createRequest: (input: NewMaintenanceRequestInput) => {
     success: boolean;
     error?: string;
@@ -32,15 +38,26 @@ interface MaintenanceContextType {
     notes: string,
     photos?: PhotoAttachment[]
   ) => { success: boolean; error?: string };
+  verifyRepair: (
+    requestId: string,
+    approved: boolean,
+    notes: string
+  ) => { success: boolean; error?: string };
+  resolveRequest: (
+    requestId: string,
+    notes?: string
+  ) => { success: boolean; error?: string; assessment?: FacilityRecoveryAssessment };
   addWorkUpdate: (
     requestId: string,
     notes: string,
     photos?: PhotoAttachment[]
   ) => { success: boolean; error?: string };
+  recalculateFacilityStatus: (facilityId: string) => FacilityRecoveryAssessment | null;
   getRequestById: (id: string) => MaintenanceRequest | undefined;
   getRequestsByFinding: (findingId: string) => MaintenanceRequest[];
   getRequestsBySchool: (schoolId: string) => MaintenanceRequest[];
   getRequestsByStaff: (staffId: string) => MaintenanceRequest[];
+  getRepeatFailuresByFacility: (facilityId: string) => RepeatFailurePattern[];
 }
 
 const MaintenanceContext = createContext<MaintenanceContextType | undefined>(undefined);
@@ -51,7 +68,7 @@ export function MaintenanceProvider({ children }: { children: React.ReactNode })
   const { user } = useAuth();
   const { schools } = useSchools();
   const { facilities, updateFacilityInspection } = useFacilities();
-  const { updateFindingFollowUpStatus } = useInspections();
+  const { findings, updateFindingFollowUpStatus } = useInspections();
 
   const [requests, setRequests] = useState<MaintenanceRequest[]>(() => {
     try {
@@ -78,6 +95,15 @@ export function MaintenanceProvider({ children }: { children: React.ReactNode })
     }
   }, [requests]);
 
+  // Derived historical repeat failure patterns
+  const repeatFailurePatterns = useMemo(() => {
+    return detectRepeatFailures(findings, requests);
+  }, [findings, requests]);
+
+  const getRepeatFailuresByFacility = (facilityId: string): RepeatFailurePattern[] => {
+    return repeatFailurePatterns.filter((p) => p.facilityId === facilityId);
+  };
+
   const getRequestById = (id: string): MaintenanceRequest | undefined => {
     return requests.find((r) => r.id === id);
   };
@@ -92,6 +118,41 @@ export function MaintenanceProvider({ children }: { children: React.ReactNode })
 
   const getRequestsByStaff = (staffId: string): MaintenanceRequest[] => {
     return requests.filter((r) => r.assignedStaffId === staffId);
+  };
+
+  /**
+   * Evaluates the facility status across all findings and maintenance records,
+   * then safely updates FacilityContext without blind overrides.
+   */
+  const evaluateAndSyncFacilityStatus = (
+    facilityId: string,
+    updatedRequestsList: MaintenanceRequest[],
+    overrideFinding?: { findingId: string; status: FollowUpStatus }
+  ): FacilityRecoveryAssessment | null => {
+    const facility = facilities.find((f) => f.id === facilityId);
+    if (!facility) return null;
+
+    const currentFindings = findings.map((f) => {
+      if (overrideFinding && f.id === overrideFinding.findingId) {
+        return { ...f, followUpStatus: overrideFinding.status };
+      }
+      return f;
+    });
+
+    const assessment = calculateFacilityRecoveryStatus(facility, currentFindings, updatedRequestsList);
+
+    const todayStr = new Date().toISOString().split('T')[0];
+    updateFacilityInspection(
+      facilityId,
+      assessment.calculatedStatus,
+      facility.lastInspectionDate || todayStr
+    );
+
+    return assessment;
+  };
+
+  const recalculateFacilityStatus = (facilityId: string): FacilityRecoveryAssessment | null => {
+    return evaluateAndSyncFacilityStatus(facilityId, requests);
   };
 
   const createRequest = (
@@ -194,8 +255,8 @@ export function MaintenanceProvider({ children }: { children: React.ReactNode })
       updatedAt: nowIso,
     };
 
-    // Save request
-    setRequests((prev) => [newRequest, ...prev]);
+    const nextRequests = [newRequest, ...requests];
+    setRequests(nextRequests);
 
     // If created from finding, update finding status to under_review
     if (input.findingId) {
@@ -290,6 +351,14 @@ export function MaintenanceProvider({ children }: { children: React.ReactNode })
       return { success: false, error: check.reason || 'Status transition not permitted.' };
     }
 
+    // Delegate to verifyRepair or resolveRequest for strict audit validation
+    if (targetStatus === 'verified') {
+      return verifyRepair(requestId, true, notes);
+    }
+    if (targetStatus === 'resolved') {
+      return resolveRequest(requestId, notes);
+    }
+
     const now = new Date();
     const dateFormatted = `${now.toISOString().split('T')[0]} ${now.toTimeString().slice(0, 5)}`;
 
@@ -304,57 +373,232 @@ export function MaintenanceProvider({ children }: { children: React.ReactNode })
       photos: photos && photos.length > 0 ? photos : undefined,
     };
 
-    setRequests((prev) =>
-      prev.map((r) => {
-        if (r.id === requestId) {
-          const updated: MaintenanceRequest = {
-            ...r,
-            status: targetStatus,
-            updatedAt: now.toISOString(),
-            workUpdates: [...r.workUpdates, updateEntry],
+    const updatedRequests = requests.map((r) => {
+      if (r.id === requestId) {
+        const updated: MaintenanceRequest = {
+          ...r,
+          status: targetStatus,
+          updatedAt: now.toISOString(),
+          workUpdates: [...r.workUpdates, updateEntry],
+        };
+
+        // Record completion details if completed
+        if (targetStatus === 'completed') {
+          updated.completionDetails = {
+            completedAt: dateFormatted,
+            completedBy: `${user.name} (${user.roleTitle})`,
+            completionNotes: notes.trim(),
+            photos: photos || [],
           };
-
-          // Record completion details if completed
-          if (targetStatus === 'completed') {
-            updated.completionDetails = {
-              completedAt: dateFormatted,
-              completedBy: `${user.name} (${user.roleTitle})`,
-              completionNotes: notes.trim(),
-              photos: photos || [],
-            };
-          }
-
-          // Record verification details if verified
-          if (targetStatus === 'verified') {
-            updated.verificationDetails = {
-              verifiedAt: dateFormatted,
-              verifiedBy: `${user.name} (${user.roleTitle})`,
-              verifiedRole: user.role,
-              verificationNotes: notes.trim(),
-              approved: true,
-            };
-          }
-
-          return updated;
         }
-        return r;
-      })
-    );
 
-    // If resolving, synchronize with finding and facility status!
-    if (targetStatus === 'resolved') {
-      if (targetRequest.findingId) {
-        updateFindingFollowUpStatus(targetRequest.findingId, 'resolved');
+        return updated;
       }
-      // Set facility to functional upon verified repair resolution
-      updateFacilityInspection(
-        targetRequest.facilityId,
-        'functional',
-        now.toISOString().split('T')[0]
-      );
+      return r;
+    });
+
+    setRequests(updatedRequests);
+    return { success: true };
+  };
+
+  /**
+   * Administrator repair verification workflow (Approve or Reject for Rework).
+   * Technicians and inspectors are strictly blocked from self-verifying.
+   */
+  const verifyRepair = (
+    requestId: string,
+    approved: boolean,
+    notes: string
+  ): { success: boolean; error?: string } => {
+    if (!user) {
+      return { success: false, error: 'Authentication required.' };
     }
 
-    return { success: true };
+    // Strict role check at action level
+    if (user.role === 'maintenance' || user.role === 'inspector') {
+      return {
+        success: false,
+        error:
+          'Audit Compliance Guard: Maintenance technicians and inspectors cannot verify repair work. Authorized school or organization administrators must verify completion evidence.',
+      };
+    }
+
+    const targetRequest = requests.find((r) => r.id === requestId);
+    if (!targetRequest) {
+      return { success: false, error: 'Maintenance request not found.' };
+    }
+
+    if (targetRequest.status !== 'completed') {
+      return {
+        success: false,
+        error: 'Only completed repairs with submitted evidence can undergo verification review.',
+      };
+    }
+
+    if (!notes.trim()) {
+      return {
+        success: false,
+        error: approved
+          ? 'Please enter verification observations confirming physical compliance.'
+          : 'Please enter a clear rework reason explaining what remains defective.',
+      };
+    }
+
+    const now = new Date();
+    const dateFormatted = `${now.toISOString().split('T')[0]} ${now.toTimeString().slice(0, 5)}`;
+
+    if (approved) {
+      // ─── APPROVE: Transition to 'verified' ───
+      const updateEntry = {
+        id: `wu-${Date.now()}-ver-app`,
+        timestamp: dateFormatted,
+        authorId: user.id,
+        authorName: user.name,
+        authorRole: user.role,
+        statusTransition: 'verified' as MaintenanceStatus,
+        notes: `Verification Approved by ${user.name} (${user.roleTitle}): ${notes.trim()}`,
+      };
+
+      setRequests((prev) =>
+        prev.map((r) => {
+          if (r.id === requestId) {
+            return {
+              ...r,
+              status: 'verified',
+              updatedAt: now.toISOString(),
+              verificationDetails: {
+                verifiedAt: dateFormatted,
+                verifiedBy: `${user.name} (${user.roleTitle})`,
+                verifiedRole: user.role,
+                verificationNotes: notes.trim(),
+                approved: true,
+              },
+              workUpdates: [...r.workUpdates, updateEntry],
+            };
+          }
+          return r;
+        })
+      );
+
+      return { success: true };
+    } else {
+      // ─── REJECT: Send back for Rework -> 'in_progress' ───
+      const rejectionEvent: RejectionEvent = {
+        id: `rej-${Date.now()}`,
+        rejectedAt: dateFormatted,
+        rejectedBy: `${user.name} (${user.roleTitle})`,
+        rejectedRole: user.role,
+        reason: notes.trim(),
+      };
+
+      const updateEntry = {
+        id: `wu-${Date.now()}-ver-rej`,
+        timestamp: dateFormatted,
+        authorId: user.id,
+        authorName: user.name,
+        authorRole: user.role,
+        statusTransition: 'in_progress' as MaintenanceStatus,
+        notes: `Rework Required (Rejected by ${user.name}): ${notes.trim()}`,
+      };
+
+      setRequests((prev) =>
+        prev.map((r) => {
+          if (r.id === requestId) {
+            const history = r.rejectionHistory || [];
+            return {
+              ...r,
+              status: 'in_progress',
+              updatedAt: now.toISOString(),
+              reworkCount: (r.reworkCount || 0) + 1,
+              lastRejectionReason: notes.trim(),
+              rejectionHistory: [...history, rejectionEvent],
+              workUpdates: [...r.workUpdates, updateEntry],
+            };
+          }
+          return r;
+        })
+      );
+
+      return { success: true };
+    }
+  };
+
+  /**
+   * Final resolution of a verified work order.
+   * Updates only the linked finding, and recalculates facility status across all remaining active issues.
+   */
+  const resolveRequest = (
+    requestId: string,
+    notes?: string
+  ): { success: boolean; error?: string; assessment?: FacilityRecoveryAssessment } => {
+    if (!user) {
+      return { success: false, error: 'Authentication required.' };
+    }
+
+    if (user.role === 'maintenance' || user.role === 'inspector') {
+      return {
+        success: false,
+        error: 'Only administrators can close and resolve verified maintenance work orders.',
+      };
+    }
+
+    const targetRequest = requests.find((r) => r.id === requestId);
+    if (!targetRequest) {
+      return { success: false, error: 'Maintenance request not found.' };
+    }
+
+    if (targetRequest.status !== 'verified') {
+      return {
+        success: false,
+        error: 'Only verified work orders can be resolved and closed. Please verify evidence first.',
+      };
+    }
+
+    const now = new Date();
+    const dateFormatted = `${now.toISOString().split('T')[0]} ${now.toTimeString().slice(0, 5)}`;
+
+    const updateEntry = {
+      id: `wu-${Date.now()}-res`,
+      timestamp: dateFormatted,
+      authorId: user.id,
+      authorName: user.name,
+      authorRole: user.role,
+      statusTransition: 'resolved' as MaintenanceStatus,
+      notes: notes?.trim()
+        ? `Work order resolved and closed: ${notes.trim()}`
+        : `Work order resolved and closed by ${user.name} (${user.roleTitle}).`,
+    };
+
+    const updatedRequests = requests.map((r) => {
+      if (r.id === requestId) {
+        return {
+          ...r,
+          status: 'resolved' as MaintenanceStatus,
+          updatedAt: now.toISOString(),
+          workUpdates: [...r.workUpdates, updateEntry],
+        };
+      }
+      return r;
+    });
+
+    setRequests(updatedRequests);
+
+    // 1. Only mark the finding linked to this specific request as resolved
+    if (targetRequest.findingId) {
+      updateFindingFollowUpStatus(targetRequest.findingId, 'resolved');
+    }
+
+    // 2. Centralized Facility Recovery: Calculate actual facility status without blind override!
+    const assessment = evaluateAndSyncFacilityStatus(
+      targetRequest.facilityId,
+      updatedRequests,
+      targetRequest.findingId ? { findingId: targetRequest.findingId, status: 'resolved' } : undefined
+    );
+
+    return {
+      success: true,
+      assessment: assessment || undefined,
+    };
   };
 
   const addWorkUpdate = (
@@ -403,14 +647,19 @@ export function MaintenanceProvider({ children }: { children: React.ReactNode })
       value={{
         requests,
         staffMembers,
+        repeatFailurePatterns,
         createRequest,
         assignRequest,
         transitionRequestStatus,
+        verifyRepair,
+        resolveRequest,
         addWorkUpdate,
+        recalculateFacilityStatus,
         getRequestById,
         getRequestsByFinding,
         getRequestsBySchool,
         getRequestsByStaff,
+        getRepeatFailuresByFacility,
       }}
     >
       {children}

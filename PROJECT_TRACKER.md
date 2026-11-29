@@ -197,37 +197,45 @@ platform/
   - Enforced strict role-based verification guard: Maintenance technicians and inspectors cannot verify or resolve their own work
   - Permitted administrator rework/rejection loops back to `in_progress`
 - [x] Built `mockData.ts` with staff roster (`AVAILABLE_MAINTENANCE_STAFF`) including technician demo persona "Rajesh Kumar", and pre-populated multi-school work orders
-- [x] Implemented `MaintenanceContext.tsx` with:
-  - Local persistence (`jalsetu_mock_maintenance_requests`)
-  - Request creation with required field validation and finding duplicate checks
-  - Assignment and reassignment workflows
-  - Role-gated status transitions with automatic finding and facility synchronization upon resolution
-  - Chronological work updates logging
-- [x] Built `CreateMaintenanceRequestModal.tsx`:
-  - Prefilled from inspection findings (school, facility, problem description, severity)
-  - Manual creation mode for uninspected physical damages
-  - Duplicate check alerting with mandatory documented reason field
-- [x] Built `MaintenanceDetailModal.tsx`:
-  - Work lifecycle step progress bar
-  - Problem description and linked finding/inspection references
-  - Full chronological update timeline
-  - Technician actions: Acknowledge, Start Work, Progress Notes, and Submit Completion with photo attachments
-  - Administrator actions: Reassign, Request Rework, Verify Repair Evidence, and Resolve & Close
-  - Role compliance banner preventing self-verification by technicians
-- [x] Built `MaintenancePage.tsx`:
-  - Metrics: Critical Emergencies, Active In Progress, Pending Verification, and Open Tasks
-  - Multi-filters: Search, Priority, Status, School, and Technician
-  - Dual tabs: "All Work Orders" and "My Assigned Tasks"
-  - Dedicated `/work` route for the Maintenance Staff workbench
-- [x] Integrated maintenance links directly into `FindingDetailModal.tsx`
-- [x] Updated `Sidebar.tsx` navigation to show "Work Orders" (`/work`) for Maintenance role and "Maintenance" (`/maintenance`) for Admins
-- [x] Wrapped `Router.tsx` with `<MaintenanceProvider>` and wired `/maintenance` and `/work`
-- [x] Verified clean TypeScript compilation (`tsc -b` — 0 errors)
-- [x] Verified clean Vite production build (1.05s, 0 errors)
+- [x] Implemented `MaintenanceContext.tsx` with local persistence, request creation, assignment, and status transition workflows
+- [x] Built `CreateMaintenanceRequestModal.tsx` and `MaintenanceDetailModal.tsx`
+- [x] Built `MaintenancePage.tsx` with dedicated `/work` workbench for technicians
+- [x] Verified clean TypeScript compilation and production build
+
+### Phase 6.2 — Repair Verification & Facility Recovery ✓
+- [x] **Administrator Verification Workflow**:
+  - Review technician completion notes, photo attachments, and timestamped evidence
+  - Approve verification (`verifyRepair(id, true, notes)` &rarr; `verified`) recording verifier name, role, timestamp, and notes
+  - Reject verification (`verifyRepair(id, false, notes)` &rarr; `in_progress`) with mandatory rework reason, incrementing `reworkCount` and appending to `rejectionHistory`
+  - Enforced strict action-level role guard: Technicians and inspectors attempting verification receive explicit audit compliance errors
+- [x] **Centralized Facility Recovery Engine (`facilityRecovery.ts`)**:
+  - `calculateFacilityRecoveryStatus(facility, findings, requests)`:
+    - Never blindly sets facility to `functional` on single ticket closure
+    - If other unresolved critical defects exist &rarr; facility remains `non_functional`
+    - If unresolved non-critical defects exist &rarr; facility remains `needs_repair`
+    - Uninspected facilities remain strictly `unknown`
+    - Completed but unverified repairs do NOT count as restored functionality
+    - Only recovers to `functional` when all checklist findings are resolved and zero unverified requests remain
+- [x] **Finding Synchronization & Historical Integrity**:
+  - Only the finding linked to the verified work order is resolved upon closure
+  - Other findings for that facility remain untouched
+  - Rejected repairs do not resolve findings (finding remains `under_review`)
+  - Original inspection responses and checklist records remain immutable
+- [x] **Repeat Failure Pattern Detection (`repeatFailures.ts`)**:
+  - Deterministic historical pattern detector identifying facilities where identical checklist questions failed 2+ times across audit history
+  - Shows facility name, code, school, question text, occurrence count, historical dates, and current maintenance status
+  - Displays chronic pattern alert cards in `MaintenancePage.tsx` (tab "Repeat Failure Patterns") and warning banners in `FacilityDetailModal.tsx`
+  - No predictive AI or forecasting claimed; strictly historical pattern detection from verified audit logs
+- [x] **Comprehensive Automated Test Suite (`tests/phase6_2_verification.test.ts`)**:
+  - 11 unit tests covering role permission guards, facility recovery calculation rules, and repeat failure pattern detection
+  - Integrated into `npm test` script (`node --experimental-strip-types --test`) &rarr; **11 passing, 0 failing**
+- [x] **Verified Compilation & Production Build**:
+  - `npx tsc -b` &rarr; **0 errors**
+  - `npm run build` &rarr; Built in **911ms** (2308 modules transformed)
 
 ## Current Task
 
-Phase 6.1 — Maintenance Request & Repair Dispatch is **complete**. Awaiting approval before proceeding to the next phase (e.g. Phase 7 Impact & SDG 6 Wash Analytics).
+Phase 6.2 — Repair Verification & Facility Recovery is **complete**. Awaiting approval before proceeding to Phase 7 (Impact & SDG 6 Wash Analytics).
 
 ## Pending Tasks
 
@@ -235,28 +243,29 @@ Phase 6.1 — Maintenance Request & Repair Dispatch is **complete**. Awaiting ap
 - [ ] Phase 8: Account & Campus Preferences (`/settings`)
 - [ ] Phase 9: Supabase Backend Integration (deferred)
 
-## Files Created or Modified (Phase 6.1)
+## Files Created or Modified (Phase 6.2)
 
 | File | Action |
 |------|--------|
-| `src/features/maintenance/types.ts` | **Created** — Maintenance request, priority, status, staff, and update schemas |
-| `src/features/maintenance/statusLifecycle.ts` | **Created** — Testable state transition engine with strict role guards |
-| `src/features/maintenance/mockData.ts` | **Created** — Technician staff roster and realistic mock maintenance work orders |
-| `src/features/maintenance/MaintenanceContext.tsx` | **Created** — Context store with facility and finding synchronization |
-| `src/features/maintenance/CreateMaintenanceRequestModal.tsx` | **Created** — Request creation dialog with finding pre-fill and duplicate guards |
-| `src/features/maintenance/MaintenanceDetailModal.tsx` | **Created** — Comprehensive work order management dialog with photo evidence |
-| `src/features/maintenance/MaintenancePage.tsx` | **Created** — Maintenance operations hub and dedicated technician workspace |
-| `src/features/maintenance/index.ts` | **Created** — Feature exports |
-| `src/features/inspections/FindingDetailModal.tsx` | **Modified** — Linked maintenance request creation and work order review |
-| `src/components/layout/Sidebar.tsx` | **Modified** — Added `/work` navigation item for maintenance staff |
-| `src/app/Router.tsx` | **Modified** — Wrapped with `MaintenanceProvider` and wired `/maintenance` and `/work` |
-| `PROJECT_TRACKER.md` | **Updated** — Phase 6.1 status, implementation, and verification details |
+| `src/features/maintenance/facilityRecovery.ts` | **Created** — Centralized, testable facility recovery calculation engine |
+| `src/features/maintenance/repeatFailures.ts` | **Created** — Historical repeat-failure pattern detection algorithm |
+| `tests/phase6_2_verification.test.ts` | **Created** — 11 automated unit tests for verification guards, recovery logic, and patterns |
+| `src/features/maintenance/types.ts` | **Modified** — Added `RejectionEvent`, `RepeatFailurePattern`, and `FacilityRecoveryAssessment` |
+| `src/features/maintenance/MaintenanceContext.tsx` | **Modified** — Implemented `verifyRepair`, `resolveRequest`, and facility synchronization |
+| `src/features/maintenance/MaintenanceDetailModal.tsx` | **Modified** — Added verification approval, rework mandate dialog, and rejection history |
+| `src/features/maintenance/MaintenancePage.tsx` | **Modified** — Added "Repeat Failure Patterns" view and chronic alert counters |
+| `src/features/facilities/FacilityDetailModal.tsx` | **Modified** — Added repeat failure alerts, recovery assessment summary, and work orders list |
+| `src/features/maintenance/index.ts` | **Modified** — Exported recovery and repeat failure modules |
+| `src/features/inspections/mockData.ts` | **Modified** — Added historical baseline audits establishing chronic defect patterns |
+| `package.json` | **Modified** — Added automated `npm test` command |
+| `PROJECT_TRACKER.md` | **Updated** — Phase 6.2 status, implementation, and verification details |
 
 ## Verification Results
 
-- **TypeScript**: `tsc -b` — **0 errors** ✓
-- **Vite production build**: 2306 modules transformed in **1.05s**, clean output ✓
-- **Bundle size**: JS 581.83 kB (148.11 kB gzip), CSS 72.55 kB (11.50 kB gzip) ✓
+- **Unit Tests**: `npm test` &rarr; **11 tests passed, 0 failed** ✓
+- **TypeScript**: `tsc -b` &rarr; **0 errors** ✓
+- **Vite production build**: 2308 modules transformed in **911ms**, clean output ✓
+- **Bundle size**: JS 600.91 kB (152.39 kB gzip), CSS 73.25 kB (11.59 kB gzip) ✓
 - **No external backend required**: 100% reactive client-side store with local persistence
 
 ## Known Issues

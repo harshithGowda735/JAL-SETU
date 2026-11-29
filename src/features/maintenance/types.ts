@@ -1,5 +1,5 @@
-import type { BaseEntity, FacilityType, UserRole } from '@/types';
-import type { PhotoAttachment } from '@/features/inspections/types';
+import type { BaseEntity, FacilityType, FacilityStatus, UserRole } from '@/types';
+import type { PhotoAttachment, FindingSeverity } from '@/features/inspections/types';
 
 export type MaintenancePriority = 'critical' | 'high' | 'medium' | 'low';
 
@@ -49,6 +49,14 @@ export interface VerificationDetails {
   approved: boolean;
 }
 
+export interface RejectionEvent {
+  id: string;
+  rejectedAt: string;
+  rejectedBy: string;
+  rejectedRole: UserRole;
+  reason: string;
+}
+
 export interface MaintenanceRequest extends BaseEntity {
   findingId?: string;
   inspectionId?: string;
@@ -74,6 +82,9 @@ export interface MaintenanceRequest extends BaseEntity {
   workUpdates: WorkUpdate[];
   completionDetails?: CompletionDetails;
   verificationDetails?: VerificationDetails;
+  rejectionHistory?: RejectionEvent[];
+  reworkCount?: number;
+  lastRejectionReason?: string;
   duplicateReason?: string;
 }
 
@@ -88,4 +99,32 @@ export interface NewMaintenanceRequestInput {
   assignedStaffId?: string;
   dueDate?: string;
   duplicateReason?: string;
+}
+
+export interface RepeatFailurePattern {
+  id: string;
+  facilityId: string;
+  facilityName: string;
+  facilityCode: string;
+  facilityType: FacilityType;
+  schoolId: string;
+  schoolName: string;
+  questionId: string;
+  questionText: string;
+  severity: FindingSeverity;
+  occurrenceCount: number;
+  datesReported: string[];
+  currentMaintenanceStatus: MaintenanceStatus | 'no_active_request';
+  activeRequestId?: string;
+}
+
+export interface FacilityRecoveryAssessment {
+  facilityId: string;
+  calculatedStatus: FacilityStatus;
+  reason: string;
+  hasUnresolvedCritical: boolean;
+  unresolvedCriticalCount: number;
+  unresolvedNonCriticalCount: number;
+  activeMaintenanceCount: number;
+  isUninspected: boolean;
 }
