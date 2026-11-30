@@ -1,4 +1,5 @@
 import { useState, useMemo } from 'react';
+import { useNavigate } from 'react-router';
 import { useAuth } from '@/features/auth';
 import { useSchools } from '@/features/schools';
 import { useFacilities } from './FacilityContext';
@@ -28,27 +29,21 @@ import {
 } from 'lucide-react';
 
 export function FacilitiesPage() {
-  const { user, role } = useAuth();
+  const navigate = useNavigate();
+  const { role } = useAuth();
   const { schools } = useSchools();
   const { facilities, selectedSchoolId, setSelectedSchoolId } = useFacilities();
 
   // Selected School resolution
   const currentSchool = useMemo(() => {
-    return (
-      schools.find((s) => s.id === selectedSchoolId) ||
-      schools[0] || {
-        id: 'sch-mnd-01',
-        name: user?.schoolName || 'Govt. Higher Secondary School, Mandi',
-        district: 'Mandi',
-        code: 'SCH-MND-042',
-      }
-    );
-  }, [schools, selectedSchoolId, user]);
+    return schools.find((s) => s.id === selectedSchoolId) || schools[0] || null;
+  }, [schools, selectedSchoolId]);
 
   // Facilities belonging to this school
   const schoolFacilities = useMemo(() => {
+    if (!currentSchool) return [];
     return facilities.filter((f) => f.schoolId === currentSchool.id);
-  }, [facilities, currentSchool.id]);
+  }, [facilities, currentSchool]);
 
   // Filters & Search
   const [searchQuery, setSearchQuery] = useState('');
@@ -121,6 +116,32 @@ export function FacilitiesPage() {
         return <Droplets size={20} />;
     }
   };
+
+  if (!currentSchool) {
+    return (
+      <div className="max-w-2xl mx-auto py-16 px-4 text-center space-y-6">
+        <div className="w-16 h-16 rounded-2xl bg-mint/50 flex items-center justify-center mx-auto text-forest">
+          <Building size={32} />
+        </div>
+        <div className="space-y-2">
+          <Badge size="sm" color="mint">Setup Required</Badge>
+          <h1 className="text-2xl sm:text-3xl font-serif font-bold text-charcoal">
+            Register a School First
+          </h1>
+          <p className="text-charcoal/65 text-sm sm:text-base leading-relaxed">
+            WASH facilities are mapped directly to individual school campuses. Please register your first school before configuring drinking water stations, toilets, and storage tanks.
+          </p>
+        </div>
+        <Button
+          size="md"
+          leftIcon={<Plus size={16} />}
+          onClick={() => navigate('/schools')}
+        >
+          Go to School Directory
+        </Button>
+      </div>
+    );
+  }
 
   return (
     <div className="max-w-6xl mx-auto space-y-6 pb-14">

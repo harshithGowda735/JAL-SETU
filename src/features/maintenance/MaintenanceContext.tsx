@@ -62,7 +62,7 @@ interface MaintenanceContextType {
 
 const MaintenanceContext = createContext<MaintenanceContextType | undefined>(undefined);
 
-const STORAGE_KEY = 'jalsetu_mock_maintenance_requests';
+const STORAGE_KEY = 'jalsetu_maintenance_requests';
 
 export function MaintenanceProvider({ children }: { children: React.ReactNode }) {
   const { user } = useAuth();
@@ -192,6 +192,20 @@ export function MaintenanceProvider({ children }: { children: React.ReactNode })
         return {
           success: false,
           error: `An active maintenance request (${existingActive.id} - ${existingActive.title}) is already open for this finding. Please provide a documented duplicate reason if a second separate request is required.`,
+        };
+      }
+    } else {
+      // Duplicate check for manual requests (same facility with identical active issue title)
+      const existingActiveManual = requests.find(
+        (r) =>
+          r.facilityId === input.facilityId &&
+          r.title.toLowerCase().trim() === input.title.toLowerCase().trim() &&
+          isActiveMaintenanceStatus(r.status)
+      );
+      if (existingActiveManual && !input.duplicateReason?.trim()) {
+        return {
+          success: false,
+          error: `An active maintenance request (${existingActiveManual.id} - "${existingActiveManual.title}") is already active for this facility. Please provide a documented duplicate reason if a separate work order is required.`,
         };
       }
     }

@@ -94,12 +94,18 @@ export function CreateMaintenanceRequestModal({
   // Filter facilities available for the currently selected school
   const schoolFacilities = facilities.filter((f) => f.schoolId === schoolId);
 
-  // Check if an existing active request exists for this finding
+  // Check if an existing active request exists for this finding or manual submission
   const existingActiveForFinding = prefillFinding
     ? requests.find(
         (r) => r.findingId === prefillFinding.id && r.status !== 'resolved'
       )
-    : undefined;
+    : requests.find(
+        (r) =>
+          r.facilityId === facilityId &&
+          title.trim() &&
+          r.title.toLowerCase().trim() === title.toLowerCase().trim() &&
+          r.status !== 'resolved'
+      );
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();

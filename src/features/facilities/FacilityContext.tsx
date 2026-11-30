@@ -17,7 +17,7 @@ interface FacilityContextType {
 
 const FacilityContext = createContext<FacilityContextType | undefined>(undefined);
 
-const STORAGE_KEY = 'jalsetu_mock_facilities';
+const STORAGE_KEY = 'jalsetu_facilities';
 
 export function FacilityProvider({ children }: { children: React.ReactNode }) {
   const { schools, incrementSchoolFacilityCount } = useSchools();
@@ -25,7 +25,7 @@ export function FacilityProvider({ children }: { children: React.ReactNode }) {
 
   const [facilities, setFacilities] = useState<FacilityRecord[]>(() => {
     try {
-      const saved = localStorage.getItem(STORAGE_KEY);
+      const saved = localStorage.getItem(STORAGE_KEY) || localStorage.getItem('jalsetu_mock_facilities');
       if (saved) {
         const parsed = JSON.parse(saved);
         if (Array.isArray(parsed) && parsed.length > 0) {
@@ -46,7 +46,7 @@ export function FacilityProvider({ children }: { children: React.ReactNode }) {
       );
       if (matched) return matched.id;
     }
-    return schools[0]?.id || 'sch-mnd-01';
+    return schools[0]?.id || '';
   });
 
   // Sync if role changes or user logs in as school_admin

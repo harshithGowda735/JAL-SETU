@@ -49,13 +49,13 @@ export function SchoolsPage() {
           <p className="text-charcoal/65 text-sm sm:text-base leading-relaxed">
             The School Directory and multi-school management views are reserved for{' '}
             <strong className="text-charcoal">Organization Administrators</strong>.
-            Your current simulated role is <span className="capitalize font-semibold text-forest">{role.replace('_', ' ')}</span>.
+            Your current active role is <span className="capitalize font-semibold text-forest">{role.replace('_', ' ')}</span>.
           </p>
         </div>
 
         <Card className="p-5 bg-white/80 space-y-3">
           <p className="text-xs text-charcoal/60">
-            For evaluation purposes, switch to the Organization Admin persona with one click:
+            Switch to the Organization Admin role to manage campus registrations:
           </p>
           <div className="flex flex-wrap justify-center gap-2">
             <Button
@@ -125,8 +125,6 @@ export function SchoolsPage() {
             <span className="text-xs font-semibold text-forest uppercase tracking-wider">
               Organization Admin Workspace
             </span>
-            <span className="text-charcoal/30">&bull;</span>
-            <span className="text-xs text-charcoal/50">MOCK DEMO DATA</span>
           </div>
           <h1 className="text-2xl sm:text-3xl font-serif font-bold text-charcoal">
             Schools Directory

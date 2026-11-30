@@ -13,50 +13,52 @@ export interface UserProfile {
   avatarInitials: string;
 }
 
-export const DEMO_PERSONAS: Record<UserRole, UserProfile> = {
+export const STANDARD_PROFILES: Record<UserRole, UserProfile> = {
   org_admin: {
     id: 'user-org-admin-1',
-    name: 'Dr. Ananya Sharma',
-    email: 'ananya.sharma@jalsetu-ngo.org',
+    name: 'Platform Administrator',
+    email: 'admin@jalsetu.org',
     role: 'org_admin',
-    roleTitle: 'State WASH Director',
-    organizationName: 'Akshaya Rural WASH Initiative',
-    assignedLocation: 'Northern District (24 Schools)',
-    avatarInitials: 'AS',
+    roleTitle: 'State WASH Director / Lead Administrator',
+    organizationName: 'WASH Monitoring Department',
+    assignedLocation: 'Central Region',
+    avatarInitials: 'PA',
   },
   school_admin: {
     id: 'user-school-admin-1',
-    name: 'Vikram Rathore',
-    email: 'principal@mandigovtschool.edu',
+    name: 'School Administrator',
+    email: 'school.admin@jalsetu.org',
     role: 'school_admin',
-    roleTitle: 'Headmaster / School Admin',
-    organizationName: 'State Education Dept.',
-    schoolName: 'Govt. Higher Secondary School, Mandi',
-    assignedLocation: 'Campus West, Mandi',
-    avatarInitials: 'VR',
+    roleTitle: 'School Principal & Facilities Lead',
+    organizationName: 'Education Directorate',
+    schoolName: 'Partner School Campus',
+    assignedLocation: 'School Operations Office',
+    avatarInitials: 'SA',
   },
   inspector: {
     id: 'user-inspector-1',
-    name: 'Priya Sundaram',
-    email: 'priya.sundaram@district-wash.org',
+    name: 'Field WASH Inspector',
+    email: 'inspector@jalsetu.org',
     role: 'inspector',
-    roleTitle: 'Field WASH Inspector & Teacher',
+    roleTitle: 'Field WASH Audit Officer',
     organizationName: 'District Education Office',
-    schoolName: 'Assigned to Block 4 Schools',
-    assignedLocation: 'Block 4 Sector B',
-    avatarInitials: 'PS',
+    schoolName: 'District Inspection Unit',
+    assignedLocation: 'Field Audit Team',
+    avatarInitials: 'FI',
   },
   maintenance: {
     id: 'user-maintenance-1',
-    name: 'Rajesh Kumar',
-    email: 'rajesh.k@district-plumbing.in',
+    name: 'Maintenance Technician',
+    email: 'maintenance@jalsetu.org',
     role: 'maintenance',
-    roleTitle: 'Senior Maintenance Technician',
-    organizationName: 'District Quick-Response WASH Team',
-    assignedLocation: 'Sector 2 & 4 Mechanical',
-    avatarInitials: 'RK',
+    roleTitle: 'WASH Infrastructure Technician',
+    organizationName: 'District Maintenance Operations',
+    assignedLocation: 'Technical Services Unit',
+    avatarInitials: 'MT',
   },
 };
+
+export const DEMO_PERSONAS = STANDARD_PROFILES;
 
 interface AuthContextType {
   user: UserProfile | null;
