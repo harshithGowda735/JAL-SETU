@@ -35,7 +35,7 @@ export function exportReportToCSV(
   lines.push('--- EXECUTIVE METRICS SUMMARY ---');
   lines.push('Metric,Value,Basis / Denominator');
   lines.push(`Total Schools Monitored,${escapeCSV(report.totalSchools)},Active enrolled schools`);
-  lines.push(`Total Students Monitored,${escapeCSV(report.totalStudentsMonitored)},Enrolled student population`);
+  lines.push(`Total Students Monitored (Illustrative Sample),${escapeCSV(report.totalStudentsMonitored)},Enrolled student population (sample data)`);
   lines.push(`Functional Facility Rate,${escapeCSV(report.facilityCondition.functionalRate !== null ? `${report.facilityCondition.functionalRate}%` : 'N/A')},Functional assessed / Total assessed (excludes unknown)`);
   lines.push(`Inspection Audit Coverage,${escapeCSV(`${report.facilityCondition.coverageRate}%`)},Assessed facilities (${report.facilityCondition.assessedFacilities}) / Total registered (${report.facilityCondition.totalFacilities})`);
   lines.push(`Functional Facilities,${escapeCSV(report.facilityCondition.functional)},All criteria passed verification`);

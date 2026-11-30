@@ -24,14 +24,14 @@ interface InspectionContextType {
 
 const InspectionContext = createContext<InspectionContextType | undefined>(undefined);
 
-const INSPECTIONS_STORAGE_KEY = 'jalsetu_mock_inspections';
-const FINDING_STATUS_STORAGE_KEY = 'jalsetu_mock_finding_statuses';
+const INSPECTIONS_STORAGE_KEY = 'jalsetu_inspections';
+const FINDING_STATUS_STORAGE_KEY = 'jalsetu_finding_statuses';
 
 export function InspectionProvider({ children }: { children: React.ReactNode }) {
   const { schools } = useSchools();
   const { facilities, updateFacilityInspection } = useFacilities();
 
-  // 1. Persistent Inspections list
+  // 1. Persistent Inspections list (seeded initial state)
   const [inspections, setInspections] = useState<InspectionRecord[]>(() => {
     try {
       const saved = localStorage.getItem(INSPECTIONS_STORAGE_KEY);
@@ -57,11 +57,7 @@ export function InspectionProvider({ children }: { children: React.ReactNode }) 
     } catch {
       // Fallback
     }
-    // Initial mock finding statuses: set some to acknowledge / under_review for realistic variety
-    return {
-      'find-insp-002-hw_water_available': 'acknowledged',
-      'find-insp-002-hw_station_functional': 'under_review',
-    };
+    return {};
   });
 
   useEffect(() => {

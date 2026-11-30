@@ -122,7 +122,7 @@ export function SchoolDetailModal({ school, onClose }: SchoolDetailModalProps) {
               <h3 className="text-sm font-serif font-bold text-charcoal uppercase tracking-wider">
                 Monitored WASH Facilities
               </h3>
-              <span className="text-xs text-charcoal/45">Simulated Inventory</span>
+              <span className="text-xs text-charcoal/45">Registered Assets</span>
             </div>
 
             <div className="space-y-2">

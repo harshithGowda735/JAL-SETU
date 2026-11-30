@@ -14,6 +14,7 @@ import { SchoolsPage } from '@/features/schools';
 import { FacilitiesPage } from '@/features/facilities';
 import { InspectionsPage } from '@/features/inspections';
 import { ReportsPage } from '@/features/reports';
+import { SettingsPage } from '@/features/settings/SettingsPage';
 
 export function AppRouter() {
   return (
@@ -40,15 +41,7 @@ export function AppRouter() {
                     <Route path="/maintenance" element={<MaintenancePage />} />
                     <Route path="/work" element={<MaintenancePage dedicatedStaffWorkspace />} />
                     <Route path="/impact" element={<ReportsPage />} />
-                    <Route
-                      path="/settings"
-                      element={
-                        <PlaceholderPage
-                          title="Account & Preferences"
-                          description="Configure campus profiles, notification alerts and team member access."
-                        />
-                      }
-                    />
+                    <Route path="/settings" element={<SettingsPage />} />
                     <Route path="/preview" element={<PreviewPage />} />
                   </Route>
 

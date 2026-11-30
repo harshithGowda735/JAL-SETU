@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
-    "test": "node --experimental-strip-types --test tests/phase6_2_verification.test.ts tests/phase7_1_reports.test.ts",
+    "test": "node --experimental-strip-types --test tests/phase6_2_verification.test.ts tests/phase7_1_reports.test.ts tests/phase8_1_audit_integration.test.ts",
     "lint": "oxlint",
     "preview": "vite preview"
   },

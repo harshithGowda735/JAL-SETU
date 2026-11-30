@@ -1,9 +1,9 @@
 import type { InspectionRecord } from './types';
 
 /**
- * INITIAL MOCK INSPECTIONS
- * Realistic audit logs recorded across Mandi and Kullu schools.
- * Preserves audit history and demonstrates outcome traceability and repeat failure pattern detection.
+ * INITIAL INSPECTIONS DATA
+ * Minimal seed: Exactly 2 audit logs recorded for School 1 facilities.
+ * 1 Functional inspection and 1 Needs Repair inspection generating an actionable finding.
  */
 export const INITIAL_MOCK_INSPECTIONS: InspectionRecord[] = [
   {
@@ -15,7 +15,7 @@ export const INITIAL_MOCK_INSPECTIONS: InspectionRecord[] = [
     facilityCode: 'FAC-DW-01',
     facilityType: 'drinking_water',
     inspectorId: 'user-inspector-1',
-    inspectorName: 'Priya Sundaram',
+    inspectorName: 'Field WASH Inspector',
     inspectorRole: 'inspector',
     inspectionDate: '2026-11-26',
     inspectionTime: '14:30',
@@ -41,7 +41,7 @@ export const INITIAL_MOCK_INSPECTIONS: InspectionRecord[] = [
     facilityCode: 'FAC-HW-02',
     facilityType: 'handwashing',
     inspectorId: 'user-school-admin-1',
-    inspectorName: 'Vikram Rathore',
+    inspectorName: 'School Administrator',
     inspectorRole: 'school_admin',
     inspectionDate: '2026-11-26',
     inspectionTime: '16:00',
@@ -50,7 +50,7 @@ export const INITIAL_MOCK_INSPECTIONS: InspectionRecord[] = [
       hw_soap_available: 'yes',
       hw_station_functional: 'yes',
       hw_station_accessible: 'yes',
-      hw_area_clean: 'no', // surrounding area muddy
+      hw_area_clean: 'no',
     },
     observations: 'Tap #3 has a slight washer leak leading to wet mud pool near drainage channel. Maintenance requested to replace cartridge.',
     photos: [],
@@ -58,87 +58,5 @@ export const INITIAL_MOCK_INSPECTIONS: InspectionRecord[] = [
     statusReason: '1 issue(s) identified requiring maintenance: Drainage clear of food scraps, paper, standing mud, or bio-hazards.',
     createdAt: '2026-11-26T16:00:00Z',
     updatedAt: '2026-11-26T16:00:00Z',
-  },
-  {
-    id: 'insp-2026-1128-03',
-    schoolId: 'sch-klu-02',
-    schoolName: 'Kullu Valley Girls Senior Secondary',
-    facilityId: 'fac-klu-02',
-    facilityName: 'Sanitation Block C Handwash Station',
-    facilityCode: 'FAC-KLU-HW01',
-    facilityType: 'handwashing',
-    inspectorId: 'user-inspector-1',
-    inspectorName: 'Priya Sundaram',
-    inspectorRole: 'inspector',
-    inspectionDate: '2026-11-28',
-    inspectionTime: '16:15',
-    responses: {
-      hw_water_available: 'yes',
-      hw_soap_available: 'no',
-      hw_station_functional: 'no',
-      hw_station_accessible: 'yes',
-      hw_area_clean: 'yes',
-    },
-    observations: 'Basin push tap jammed shut. No soap in dispenser wall brackets. Flagged urgent maintenance ticket.',
-    photos: [],
-    outcomeStatus: 'non_functional',
-    statusReason: 'Critical operational check failed: "Is the handwashing station structurally functional?"',
-    createdAt: '2026-11-28T16:15:00Z',
-    updatedAt: '2026-11-28T16:15:00Z',
-  },
-  // Historical earlier audits establishing chronic repeat failures
-  {
-    id: 'insp-2026-1014-04',
-    schoolId: 'sch-klu-02',
-    schoolName: 'Kullu Valley Girls Senior Secondary',
-    facilityId: 'fac-klu-02',
-    facilityName: 'Sanitation Block C Handwash Station',
-    facilityCode: 'FAC-KLU-HW01',
-    facilityType: 'handwashing',
-    inspectorId: 'user-inspector-1',
-    inspectorName: 'Priya Sundaram',
-    inspectorRole: 'inspector',
-    inspectionDate: '2026-10-14',
-    inspectionTime: '11:00',
-    responses: {
-      hw_water_available: 'yes',
-      hw_soap_available: 'no',
-      hw_station_functional: 'no',
-      hw_station_accessible: 'yes',
-      hw_area_clean: 'yes',
-    },
-    observations: 'Same push-tap jammed shut previously. Temporary lubrication applied but recurring mechanical seizure observed.',
-    photos: [],
-    outcomeStatus: 'non_functional',
-    statusReason: 'Critical operational check failed: "Is the handwashing station structurally functional?"',
-    createdAt: '2026-10-14T11:00:00Z',
-    updatedAt: '2026-10-14T11:00:00Z',
-  },
-  {
-    id: 'insp-2026-1022-05',
-    schoolId: 'sch-mnd-01',
-    schoolName: 'Govt. Higher Secondary School, Mandi',
-    facilityId: 'fac-mnd-04',
-    facilityName: 'Junior Assembly Handwash Trough',
-    facilityCode: 'FAC-HW-02',
-    facilityType: 'handwashing',
-    inspectorId: 'user-school-admin-1',
-    inspectorName: 'Vikram Rathore',
-    inspectorRole: 'school_admin',
-    inspectionDate: '2026-10-22',
-    inspectionTime: '15:20',
-    responses: {
-      hw_water_available: 'yes',
-      hw_soap_available: 'yes',
-      hw_station_functional: 'yes',
-      hw_station_accessible: 'yes',
-      hw_area_clean: 'no',
-    },
-    observations: 'Drainage outlet clogged with leaves and playground mud. Chronic run-off pooling near corridor.',
-    photos: [],
-    outcomeStatus: 'needs_repair',
-    statusReason: '1 issue(s) identified requiring maintenance: Drainage clear of food scraps, paper, standing mud, or bio-hazards.',
-    createdAt: '2026-10-22T15:20:00Z',
-    updatedAt: '2026-10-22T15:20:00Z',
   },
 ];

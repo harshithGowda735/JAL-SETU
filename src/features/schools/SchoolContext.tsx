@@ -23,12 +23,13 @@ interface SchoolContextType {
 
 const SchoolContext = createContext<SchoolContextType | undefined>(undefined);
 
-const STORAGE_KEY = 'jalsetu_mock_schools';
+const STORAGE_KEY = 'jalsetu_schools';
+const ACTIVITIES_STORAGE_KEY = 'jalsetu_activities';
 
 export function SchoolProvider({ children }: { children: React.ReactNode }) {
   const [schools, setSchools] = useState<SchoolRecord[]>(() => {
     try {
-      const saved = localStorage.getItem(STORAGE_KEY);
+      const saved = localStorage.getItem(STORAGE_KEY) || localStorage.getItem('jalsetu_mock_schools');
       if (saved) {
         const parsed = JSON.parse(saved);
         if (Array.isArray(parsed) && parsed.length > 0) {
@@ -41,7 +42,20 @@ export function SchoolProvider({ children }: { children: React.ReactNode }) {
     return INITIAL_MOCK_SCHOOLS;
   });
 
-  const [activities, setActivities] = useState<OrganizationActivity[]>(INITIAL_MOCK_ACTIVITIES);
+  const [activities, setActivities] = useState<OrganizationActivity[]>(() => {
+    try {
+      const saved = localStorage.getItem(ACTIVITIES_STORAGE_KEY) || localStorage.getItem('jalsetu_mock_activities');
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          return parsed;
+        }
+      }
+    } catch {
+      // Fallback
+    }
+    return INITIAL_MOCK_ACTIVITIES;
+  });
 
   useEffect(() => {
     try {
@@ -50,6 +64,14 @@ export function SchoolProvider({ children }: { children: React.ReactNode }) {
       // Storage restriction fallback
     }
   }, [schools]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(ACTIVITIES_STORAGE_KEY, JSON.stringify(activities));
+    } catch {
+      // Storage restriction fallback
+    }
+  }, [activities]);
 
   const districts = Array.from(new Set(schools.map((s) => s.district))).sort();
 
@@ -83,16 +105,16 @@ export function SchoolProvider({ children }: { children: React.ReactNode }) {
       id: `sch-custom-${Date.now()}`,
       name: input.name.trim(),
       code: input.code.trim().toUpperCase(),
-      organizationId: 'org-akshaya-01',
+      organizationId: 'org-main-01',
       district: input.district.trim(),
       address: input.address.trim(),
       contactPerson: input.contactPerson.trim(),
       contactEmail: input.contactEmail.trim(),
-      studentCount: 300,
-      facilityCount: input.facilityCount || 10,
-      functionalFacilityCount: input.facilityCount || 10,
-      status: 'functional',
-      lastInspectionDate: new Date().toISOString().split('T')[0],
+      studentCount: 0,
+      facilityCount: input.facilityCount || 0,
+      functionalFacilityCount: 0,
+      status: 'unknown',
+      lastInspectionDate: '',
       openTicketsCount: 0,
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),
@@ -108,7 +130,7 @@ export function SchoolProvider({ children }: { children: React.ReactNode }) {
       type: 'registration',
       description: `New school registered: ${newSchool.name} (${newSchool.code}) in ${newSchool.district}.`,
       timestamp: 'Just now',
-      status: 'functional',
+      status: 'unknown',
     };
     setActivities((prev) => [newActivity, ...prev]);
 

@@ -33,6 +33,7 @@ import {
   AlertCircle,
   Wrench,
   Search,
+  BarChart3,
 } from 'lucide-react';
 
 export function ReportsPage() {
@@ -152,6 +153,19 @@ export function ReportsPage() {
           </Button>
         </div>
       </div>
+
+      {/* Zero Schools Empty State Notice */}
+      {schools.length === 0 && (
+        <Card className="p-8 text-center space-y-3 bg-white/80 animate-fade-in-up">
+          <div className="w-12 h-12 rounded-full bg-mint/40 text-forest flex items-center justify-center mx-auto">
+            <BarChart3 size={24} />
+          </div>
+          <h3 className="font-serif font-bold text-lg text-charcoal">No School Data to Report</h3>
+          <p className="text-xs text-charcoal/60 max-w-md mx-auto">
+            Analytical insights, condition rates, and repair metrics will populate automatically as schools are registered and WASH facilities are audited.
+          </p>
+        </Card>
+      )}
 
       {/* ─── Multi-Filter & Time Period Bar ─── */}
       <Card className="p-4 sm:p-5 bg-white/95 space-y-3">

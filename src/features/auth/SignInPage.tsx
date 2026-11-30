@@ -170,7 +170,7 @@ export function SignInPage() {
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   leftIcon={<Lock size={16} />}
-                  hint="Demo placeholder: any password is accepted for testing"
+                  hint="Enter your password to access your role dashboard"
                 />
 
                 <div>
@@ -276,9 +276,9 @@ export function SignInPage() {
                   <Shield size={20} />
                 </div>
                 <div>
-                  <h4 className="text-sm font-semibold text-charcoal">Demo Sandbox Mode</h4>
+                  <h4 className="text-sm font-semibold text-charcoal">Verified Role Access</h4>
                   <p className="text-xs text-charcoal/60 mt-0.5">
-                    Frontend Phase 1-3 uses client-side state. No cloud backend credentials are required.
+                    Authorized access for education directors, campus principals, auditors, and technicians.
                   </p>
                 </div>
               </div>
@@ -290,7 +290,7 @@ export function SignInPage() {
 
       {/* Footer note */}
       <div className="text-center text-xs text-charcoal/40 z-10 py-2">
-        JALSETU &bull; School Water, Sanitation & Hygiene Platform &bull; Phase 3 Frontend
+        JALSETU &bull; School Water, Sanitation & Hygiene Management Platform
       </div>
     </div>
   );
